@@ -30,6 +30,11 @@ function avviso(t) {
 
 const dettaglio = r => r.set ? r.set.map(s => s.join('-')).join('  ') : `game ${r.totali.game.join('-')}`;
 
+// I game di ogni set, sempre con i nostri per primi; i set vinti sono pieni.
+const parziali = r => r.set
+  ? `<ol class="parz" aria-label="Game per set">${r.set.map(([a, b], i) => `<li class="${a > b ? 'v' : ''}"><small>Set ${i + 1}</small><b>${h(a)}-${h(b)}</b></li>`).join('')}</ol>`
+  : `<p class="set-riga">${h(dettaglio(r))}</p>`;
+
 function riepilogo(p) {
   const chi = (p.giocato || []).map(nome).join(', ');
   return [
@@ -104,7 +109,7 @@ function rigaPartita(p) {
     <div><h3>${h(p.avversario)}</h3><p class="soft">${p.giornata ? `${h(p.giornata)}ª giornata, ${dove(p).toLowerCase()}` : dove(p)}${!fatta && p.ora ? `, ore ${h(p.ora)}` : ''}${p.luogo ? `, ${h(p.luogo)}` : ''}</p>${manca ? `<p><b>${manca}</b></p>` : ''}</div>
     <div class="ris cond">${ris}</div>
     <div class="sotto">
-      ${fatta ? `<p class="set-riga">${h(dettaglio(p.risultato))}</p>${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
+      ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
       ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
       ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div></article>`;
 }
