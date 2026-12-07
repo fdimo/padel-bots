@@ -1,0 +1,383 @@
+import * as L from './logic.js';
+import { creaStore, trovaRepo } from './store.js';
+import { apriLive, cancellaLive, leggiLive } from './live.js';
+
+const $ = s => document.querySelector(s);
+// Tutto ciò che arriva dai dati passa da qui prima di finire nell'HTML.
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const repo = trovaRepo(location);
+const store = creaStore({ repo, fetch: (...a) => fetch(...a), memoria: localStorage });
+let dati = null, filtro = 'tutte', occupato = 0, versione = 0, tutte = false;
+// Presenze appena toccate e non ancora salvate: "partita|giocatore" -> 'si', 'no' o ''.
+const attese = new Map();
+
+const fmt = (p, o) => new Intl.DateTimeFormat('it-IT', o).format(L.inizio(p));
+const quando = p => fmt(p, { weekday: 'long', day: 'numeric', month: 'long' }) + (p.ora ? `, ore ${p.ora}` : ', orario da definire');
+const nome = id => dati.giocatori.find(g => g.id === id)?.nome || 'Ex giocatore';
+const dove = p => p.casa ? 'In casa' : 'Fuori casa';
+const wa = t => `https://wa.me/?text=${encodeURIComponent(t)}`;
+const maps = l => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l)}`;
+const ESITO = { V: 'Vinta', P: 'Persa' };
+const PRES = { si: 'Presente', no: 'Assente' };
+const iniziali = n => n.trim().split(/\s+/).map(x => [...x][0]).slice(0, 2).join('').toUpperCase();
+const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+function avviso(t) {
+  $('#avviso').textContent = t;
+  clearTimeout(avviso.t);
+  avviso.t = setTimeout(() => { $('#avviso').textContent = ''; }, 4500);
+}
+
+const dettaglio = r => r.set ? r.set.map(s => s.join('-')).join('  ') : `game ${r.totali.game.join('-')}`;
+
+function riepilogo(p) {
+  const chi = (p.giocato || []).map(nome).join(', ');
+  return [
+    `${dati.squadra} - ${p.avversario}: ${L.punteggio(p).join('-')}`,
+    dettaglio(p.risultato),
+    `Giornata ${p.giornata}, ${dove(p).toLowerCase()}`,
+    ...(chi ? [`In campo: ${chi}`] : []),
+  ].join('\n');
+}
+
+function contoAllaRovescia(p) {
+  const g = L.giorniMancanti(p);
+  if (p.ora && L.inizio(p) <= new Date()) return '<b class="cond parola">Si gioca</b>';
+  if (g <= 0) return '<b class="cond parola">Oggi</b>';
+  if (g === 1) return '<b class="cond parola">Domani</b>';
+  return `<b class="cond">${g}</b>giorni`;
+}
+
+const presenza = (p, id) => {
+  const v = attese.get(`${p.id}|${id}`) ?? p.presenze?.[id];
+  return v === 'si' || v === 'no' ? v : '';
+};
+const ICONA = { si: 'M5 13l4.5 4.5L19 7', no: 'M6 6l12 12M18 6L6 18' };
+
+// Se c'è un punteggio in corso si riprende quello, altrimenti si parte con la prossima partita.
+function tastoLive(prossima) {
+  const live = leggiLive(), inCorso = live && dati.partite.find(p => p.id === live.id);
+  if (inCorso && L.giocata(inCorso)) cancellaLive();
+  else if (inCorso) return `<button type="button" class="si" data-az="live" data-id="${h(inCorso.id)}">Riprendi il punteggio${inCorso.id === prossima?.id ? '' : ` contro ${h(inCorso.avversario)}`}</button>`;
+  return prossima ? `<button type="button" class="si" data-az="live" data-id="${h(prossima.id)}">Segna i punti live</button>` : '';
+}
+
+function disegnaProssima() {
+  const p = L.prossima(dati.partite), m = store.puoScrivere();
+  if (!p) {
+    $('#prossima').innerHTML = `<div class="prox"><div class="titolo"><h2>Nessuna partita in programma</h2><p>${m ? 'Aggiungila dalla sezione Partite.' : 'Appena c’è una nuova data compare qui.'}</p></div><div class="azioni">${tastoLive(null)}</div></div>`;
+    return;
+  }
+  const st = id => presenza(p, id);
+  const prec = L.precedente(dati.partite, p);
+  // Sul campo c'è posto per quattro: prima chi ha confermato, poi chi deve rispondere.
+  const peso = { si: 0, '': 1, no: 2 };
+  const inCampo = [...dati.giocatori].sort((a, b) => peso[st(a.id)] - peso[st(b.id)]).slice(0, 4);
+  const tasti = x => `<span class="scelte">${['si', 'no'].map(v => `<button type="button" class="t-${v}" data-az="presenza" data-id="${h(p.id)}" data-g="${h(x.id)}" data-v="${v}" aria-pressed="${st(x.id) === v}" aria-label="${h(x.nome)}: ${PRES[v]}" title="${PRES[v]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONA[v]}"/></svg></button>`).join('')}</span>`;
+  // Il giorno della partita il contapunti sale in cima, subito sotto il campo.
+  const subito = L.giorniMancanti(p) <= 0 || !!leggiLive(), vivo = `<div class="vivo">${tastoLive(p)}</div>`;
+  const daFare = m && dati.partite.filter(x => L.stato(x) === 'senza-risultato').sort(L.perData).pop();
+  $('#prossima').innerHTML = `${daFare ? `<button type="button" class="manca" data-az="modifica" data-id="${h(daFare.id)}">Manca il risultato contro ${h(daFare.avversario)}: inseriscilo</button>` : ''}<div class="prox">
+    <div class="titolo"><h2>${p.casa ? 'In casa contro' : 'Fuori casa contro'} ${h(p.avversario)}</h2>
+      <p>${h(quando(p))}${p.luogo ? `, ${h(p.luogo)}` : ''}${p.giornata ? ` (${h(p.giornata)}ª giornata)` : ''}</p></div>
+    <div><div class="campo ${p.casa ? '' : 'fuori'}">
+      <i class="s1"></i><i class="s2"></i><i class="centro"></i><i class="rete"></i>
+      ${inCampo.map((x, i) => `<span class="g p${i} ${st(x.id)}" aria-hidden="true">${h(iniziali(x.nome))}</span>`).join('')}
+      <div class="conto">${contoAllaRovescia(p)}</div></div></div>
+    <div class="dett">${subito ? vivo : ''}
+      <div><h3>Chi c’è: ${dati.giocatori.filter(x => st(x.id) === 'si').length} su ${dati.giocatori.length}</h3>
+        <ul class="presenze">${dati.giocatori.map(x => `<li><span>${h(x.nome)}</span>${tasti(x)}</li>`).join('')}</ul></div>
+      ${p.note ? `<p>${h(p.note)}</p>` : ''}
+      ${prec ? `<p>L’ultima volta contro di loro: ${ESITO[L.esito(prec)].toLowerCase()} ${L.punteggio(prec).join('-')}.</p>` : ''}
+      ${subito ? '' : vivo}<div class="azioni coppia">${p.luogo ? `<a class="btn" href="${h(maps(p.luogo))}" target="_blank" rel="noopener">Indicazioni</a>` : ''}<button type="button" data-az="ics" data-id="${h(p.id)}">Calendario</button></div>
+    </div></div>`;
+}
+
+function rigaPartita(p) {
+  const s = L.stato(p), m = store.puoScrivere(), fatta = s === 'giocata';
+  const ris = fatta ? `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]}">${L.esito(p)}</span>${L.punteggio(p).join('-')}` : '';
+  const manca = { rinviata: `Rinviata, da recuperare entro il ${new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' }).format(L.recupero(p))}`, 'senza-risultato': 'Manca il risultato' }[s];
+  const modifica = m ? `<button type="button" class="link" data-az="modifica" data-id="${h(p.id)}">${s === 'senza-risultato' ? 'Inserisci il risultato' : 'Modifica'}</button>` : '';
+  const condividi = fatta ? `<a class="btn link" href="${h(wa(riepilogo(p)))}" target="_blank" rel="noopener">Condividi su WhatsApp</a>` : '';
+  return `<article class="partita">
+    <div class="giorno"><b class="cond">${fmt(p, { day: 'numeric' })}</b>${fmt(p, { month: 'short' })} ${fmt(p, { year: 'numeric' })}</div>
+    <div><h3>${h(p.avversario)}</h3><p class="soft">${p.giornata ? `${h(p.giornata)}ª giornata, ${dove(p).toLowerCase()}` : dove(p)}${!fatta && p.ora ? `, ore ${h(p.ora)}` : ''}${p.luogo ? `, ${h(p.luogo)}` : ''}</p>${manca ? `<p><b>${manca}</b></p>` : ''}</div>
+    <div class="ris cond">${ris}</div>
+    <div class="sotto">
+      ${fatta ? `<p class="set-riga">${h(dettaglio(p.risultato))}</p>${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
+      ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
+      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div></article>`;
+}
+
+// Il calendario è lungo: le prossime quattro sono in vista, le altre si aprono con un tocco.
+const inProgramma = (l, gruppo) => gruppo('In programma', l.slice(0, 4))
+  + (l.length > 4 ? `<details class="altre" ${tutte ? 'open' : ''}><summary>Resto del calendario (${l.length - 4})</summary>${l.slice(4).map(rigaPartita).join('')}</details>` : '');
+
+function disegnaPartite() {
+  const v = dati.partite.filter(p => filtro === 'tutte' || p.casa === (filtro === 'casa')).sort(L.perData);
+  const di = s => v.filter(p => L.stato(p) === s);
+  const gruppo = (t, l) => l.length ? `<h3 class="gruppo">${t}</h3>${l.map(rigaPartita).join('')}` : '';
+  $('#partite').innerHTML = gruppo('Da completare', di('senza-risultato')) + inProgramma(di('futura'), gruppo)
+    + gruppo('Rinviate', di('rinviata')) + gruppo('Giocate', di('giocata').reverse())
+    || '<p class="soft">Qui non c’è ancora nessuna partita.</p>';
+  document.querySelectorAll('[data-filtro]').forEach(b => b.setAttribute('aria-pressed', b.dataset.filtro === filtro));
+}
+
+function disegnaStat() {
+  const s = L.statistiche(dati.partite);
+  if (!s.giocate) { $('#stat').innerHTML = '<p class="soft">Le statistiche compaiono dopo la prima partita giocata.</p>'; return; }
+  const ultime = dati.partite.filter(L.giocata).sort(L.perData).slice(-5);
+  const numero = (b, t) => `<div><b class="cond">${b}</b>${t}</div>`;
+  const diff = s.game[0] - s.game[1];
+  const righe = dati.giocatori.map(g => [g.nome, s.giocatori[g.id] || 0]).sort((a, b) => b[1] - a[1]);
+  $('#stat').innerHTML = `<div class="numeri">
+      ${numero(s.set[0], `${s.set[0] === 1 ? 'punto' : 'punti'} su ${s.giocate * 3} disponibili`)}
+      ${numero(s.totale.join('-'), 'partite vinte e perse')}
+      ${numero(s.game.join('-'), `game, differenza ${diff > 0 ? '+' : ''}${diff}`)}
+      <div><div class="serie">${ultime.map(p => `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]} contro ${h(p.avversario)}" title="${h(p.avversario)} ${L.punteggio(p).join('-')}">${L.esito(p)}</span>`).join('')}</div>ultimi risultati</div></div>
+    <p>In casa: <b>${s.casa.join('-')}</b>. Fuori casa: <b>${s.fuori.join('-')}</b>. Ogni set vinto vale un punto in classifica.</p>
+    <div class="giocatori"><h3>Presenze</h3><table><tbody>
+      ${righe.map(([n, x]) => `<tr><td>${h(n)}</td><td>${x} su ${s.giocate}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function disegna() {
+  if (!dati) return;
+  const m = store.puoScrivere();
+  $('#squadra').textContent = document.title = dati.squadra;
+  $('#campionato').textContent = dati.campionato;
+  $('#nuova').hidden = $('#mod-squadra').hidden = !m;
+  $('#accesso').textContent = m ? 'Esci su questo dispositivo' : 'Accesso per la squadra';
+  disegnaProssima();
+  disegnaPartite();
+  disegnaStat();
+}
+
+// I salvataggi vanno in fila, uno alla volta.
+let fila = Promise.resolve();
+function salva(modifica, messaggio) {
+  occupato++;
+  const turno = fila.then(async () => {
+    dati = await store.salva(modifica, messaggio);
+    versione++;
+  }).finally(() => { occupato--; });
+  fila = turno.catch(() => {});
+  return turno.then(() => {
+    disegna();
+    avviso(store.prova ? 'Salvato solo in questo browser (prova).' : 'Salvato.');
+  });
+}
+
+// Più tocchi ravvicinati sulle presenze diventano un solo salvataggio.
+let timer = 0;
+async function salvaPresenze() {
+  clearTimeout(timer);
+  const gruppo = [...attese];
+  if (!gruppo.length) return;
+  const togli = () => gruppo.forEach(([k, v]) => { if (attese.get(k) === v) attese.delete(k); });
+  try {
+    await salva(d => gruppo.forEach(([k, v]) => {
+      const [id, g] = k.split('|'), p = d.partite.find(x => x.id === id);
+      if (!p) return;
+      p.presenze ||= {};
+      if (v) p.presenze[g] = v; else delete p.presenze[g];
+    }), 'Aggiorna presenze');
+    togli();
+  } catch (e) { togli(); disegnaProssima(); avviso(e.message); }
+}
+
+function apri(titolo, corpo, invio, invia, extra = '') {
+  const d = $('#dlg');
+  d.innerHTML = `<form novalidate><h2 id="dlg-t">${titolo}</h2><div class="corpo">${corpo}${extra}</div><div class="fondo"><p class="err" role="alert"></p><div class="azioni coppia"><button type="button" data-az="chiudi">Annulla</button><button type="submit" class="pieno">${invio}</button></div></div></form>`;
+  const f = d.querySelector('form');
+  f.esegui = async azione => {
+    const b = f.querySelectorAll('.fondo button, #elimina'), e = f.querySelector('.err');
+    e.textContent = '';
+    b.forEach(x => { x.disabled = true; });
+    try { await azione(); d.close(); } catch (x) { e.textContent = x.message; } finally { b.forEach(x => { x.disabled = false; }); }
+  };
+  f.onsubmit = ev => { ev.preventDefault(); f.esegui(() => invia(f)); };
+  d.showModal();
+  d.scrollTop = 0;
+  return f;
+}
+
+function leggiRisultato(f) {
+  const num = t => /^\d{1,3}$/.test(t) ? Number(t) : NaN;
+  const val = s => [...f.querySelectorAll(s)].map(i => i.value.trim());
+  const v = val('.parziali input'), t = val('.totali input');
+  const r = v.some(Boolean) ? { set: [0, 2, 4].filter(k => v[k] || v[k + 1]).map(k => [num(v[k]), num(v[k + 1])]) }
+    : t.some(Boolean) ? { totali: { set: [num(t[0]), num(t[1])], game: [num(t[2]), num(t[3])] } } : null;
+  const e = r && L.controlla(r);
+  if (e) throw new Error(e);
+  return r;
+}
+
+function formPartita(p) {
+  const futura = !p || L.stato(p) === 'futura', r = p?.risultato;
+  const coppiaCampi = (t, v, cifre) => `<div class="set"><span>${t}</span>${['noi', 'loro'].map((c, j) => `<input inputmode="numeric" maxlength="${cifre}" autocomplete="off" aria-label="${t}, ${c}" value="${h(v?.[j] ?? '')}">`).join('')}</div>`;
+  const testa = '<div class="set soft"><span></span><span>Noi</span><span>Loro</span></div>';
+  const inCampo = x => (p?.giocato ? p.giocato.includes(x.id) : p?.presenze?.[x.id] === 'si') ? 'checked' : '';
+  const luoghi = [...new Set(dati.partite.map(x => x.luogo).filter(Boolean))];
+  const f = apri(p ? 'Modifica partita' : 'Nuova partita', `
+    <label>Avversario<input name="avversario" value="${h(p?.avversario)}" maxlength="60" autocomplete="off"></label>
+    <div class="f3"><label>Giornata<input name="giornata" inputmode="numeric" maxlength="2" value="${h(p ? p.giornata : Math.max(0, ...dati.partite.map(x => x.giornata || 0)) + 1)}"></label><label>Data<input type="date" name="data" value="${h(p?.data)}"></label><label>Ora<input type="time" name="ora" value="${h(p?.ora)}"></label></div>
+    <label>Dove si gioca<select name="casa"><option value="1">In casa</option><option value="" ${p && !p.casa ? 'selected' : ''}>Fuori casa</option></select></label>
+    <label>Circolo o indirizzo<input name="luogo" value="${h(p?.luogo)}" maxlength="120" list="luoghi"></label>
+    <datalist id="luoghi">${luoghi.map(l => `<option value="${h(l)}">`).join('')}</datalist>
+    <label>Note (le vedono tutti)<textarea name="note" rows="2" maxlength="300">${h(p?.note)}</textarea></label>
+    <label class="spunta"><input type="checkbox" name="rinviata" ${p?.rinviata ? 'checked' : ''}>Rinviata, nuova data da definire</label>
+    <details ${futura ? '' : 'open'}><summary>Risultato</summary><div class="dett">
+      <div class="dett parziali">${testa}${[0, 1, 2].map(k => coppiaCampi(`Set ${k + 1}`, r?.set?.[k], 1)).join('')}</div>
+      <fieldset><legend>Chi ha giocato</legend>${dati.giocatori.map(x => `<label class="spunta"><input type="checkbox" name="giocato" value="${h(x.id)}" ${inCampo(x)}>${h(x.nome)}</label>`).join('')}</fieldset>
+      <details ${r?.totali ? 'open' : ''}><summary>Ho solo i totali</summary><div class="dett totali">${testa}${coppiaCampi('Set', r?.totali?.set, 1)}${coppiaCampi('Game', r?.totali?.game, 2)}</div><p class="soft">Valgono solo se i tre set qui sopra sono vuoti.</p></details></div></details>`,
+  'Salva', async f => {
+    const x = Object.fromEntries(new FormData(f));
+    if (!x.avversario.trim()) throw new Error('Scrivi il nome dell’avversario.');
+    if (!/^\d{4}-\d\d-\d\d$/.test(x.data)) throw new Error('Scegli la data.');
+    const risultato = leggiRisultato(f);
+    const giocato = risultato ? new FormData(f).getAll('giocato') : undefined;
+    const nuovi = { avversario: x.avversario.trim(), data: x.data, ora: x.ora, casa: !!x.casa, luogo: x.luogo.trim(), note: x.note.trim(), rinviata: !!x.rinviata && !risultato, giornata: Number(x.giornata) || null, risultato: risultato || undefined, giocato };
+    const id = p?.id || nuovoId();
+    await salva(d => {
+      const q = d.partite.find(y => y.id === id);
+      if (q) Object.assign(q, nuovi);
+      else if (p) throw new Error('Questa partita è stata eliminata da un altro dispositivo.');
+      else d.partite.push({ id, presenze: {}, ...nuovi });
+    }, p ? 'Aggiorna partita' : 'Aggiungi partita');
+  }, p ? '<button type="button" id="elimina">Elimina partita</button>' : '');
+  // Ogni set è una cifra sola: scritta quella, si passa da soli alla casella dopo.
+  const caselle = [...f.querySelectorAll('.parziali input')];
+  caselle.forEach((c, i) => {
+    c.onfocus = () => c.select();
+    c.oninput = () => { if (/^\d$/.test(c.value)) (caselle[i + 1] || c).focus(); };
+  });
+  // Partita già passata: si apre direttamente sul risultato.
+  if (!futura) f.querySelector('details').scrollIntoView({ block: 'start' });
+  if (p) f.querySelector('#elimina').onclick = () => {
+    if (confirm(`Eliminare la partita contro ${p.avversario}?`)) f.esegui(() => salva(d => { d.partite = d.partite.filter(y => y.id !== p.id); }, 'Elimina partita'));
+  };
+}
+
+function formSquadra() {
+  const riga = g => `<input data-g="${h(g?.id)}" value="${h(g?.nome)}" maxlength="30" autocomplete="off" aria-label="Nome del giocatore">`;
+  const f = apri('Squadra e giocatori', `
+    <label>Nome della squadra<input name="squadra" value="${h(dati.squadra)}" maxlength="50"></label>
+    <label>Campionato<input name="campionato" value="${h(dati.campionato)}" maxlength="60"></label>
+    <div class="campo-f">Giocatori<div class="dett" id="giocatori">${dati.giocatori.map(riga).join('')}</div></div>
+    <button type="button" id="altro">Aggiungi un giocatore</button>
+    <p class="soft">La pagina è pubblica: meglio solo nomi o soprannomi. Per togliere qualcuno, svuota la casella.</p>`,
+  'Salva', async f => {
+    const x = Object.fromEntries(new FormData(f));
+    const g = [...f.querySelectorAll('[data-g]')].map(i => ({ id: i.dataset.g || nuovoId(), nome: i.value.trim() }));
+    if (!x.squadra.trim()) throw new Error('Scrivi il nome della squadra.');
+    if (g.filter(y => y.nome).length < 2) throw new Error('Servono almeno due giocatori.');
+    await salva(d => {
+      const usati = new Set(d.partite.flatMap(p => p.giocato || []));
+      if (g.some(y => !y.nome && usati.has(y.id))) throw new Error('Non puoi togliere chi ha già giocato: serve per le statistiche.');
+      Object.assign(d, { squadra: x.squadra.trim(), campionato: x.campionato.trim(), giocatori: g.filter(y => y.nome) });
+    }, 'Aggiorna squadra');
+  });
+  f.querySelector('#altro').onclick = () => { $('#giocatori').insertAdjacentHTML('beforeend', riga()); $('#giocatori').lastElementChild.focus(); };
+}
+
+function formAccesso(poi) {
+  if (store.prova) {
+    apri('Modalità di prova', '<p>La pagina non è ancora su GitHub: puoi provare tutto, ma le modifiche restano in questo browser.</p>', 'Prova', async () => { await store.collega('prova'); disegna(); poi?.(); });
+    return;
+  }
+  apri('Accesso per la squadra', `<p>Per segnare presenze e risultati serve la chiave della squadra. Si incolla una volta e resta su questo dispositivo.</p>
+    <label>Chiave<input type="password" name="chiave" autocomplete="off" spellcheck="false"></label>
+    <details><summary>Come si crea la chiave</summary><ol>
+      <li>Con l’account GitHub proprietario del repo, apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">la pagina delle chiavi</a>.</li>
+      <li>In Repository access scegli “Only select repositories” e seleziona <b>${h(repo)}</b>.</li>
+      <li>In Permissions aggiungi <b>Contents</b> con “Read and write”.</li>
+      <li>Scegli una scadenza che copra la stagione, crea la chiave e incollala qui.</li></ol></details>`,
+  'Accedi', async f => {
+    const k = f.elements.chiave.value.trim();
+    if (!k) throw new Error('Incolla la chiave.');
+    await store.collega(k);
+    dati = await store.carica();
+    disegna();
+    poi?.();
+  });
+}
+
+const azioni = {
+  chiudi: () => $('#dlg').close(),
+  nuova: () => formPartita(),
+  modifica: b => formPartita(dati.partite.find(p => p.id === b.dataset.id)),
+  squadra: () => formSquadra(),
+  accesso() {
+    if (!store.puoScrivere()) formAccesso();
+    else if (confirm('Uscire? Per rientrare servirà di nuovo la chiave.')) { store.scollega(); disegna(); }
+  },
+  ics(b) {
+    const p = dati.partite.find(x => x.id === b.dataset.id), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([L.ics(p, dati.squadra)], { type: 'text/calendar' }));
+    a.download = 'partita-padel.ics';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  },
+  presenza(b) {
+    const { id, g, v } = b.dataset;
+    const segna = () => {
+      const p = dati.partite.find(x => x.id === id);
+      if (!p) return;
+      attese.set(`${id}|${g}`, presenza(p, g) === v ? '' : v);
+      disegnaProssima();
+      document.querySelector(`[data-az=presenza][data-g="${CSS.escape(g)}"][data-v=${v}]`)?.focus({ preventScroll: true });
+      clearTimeout(timer);
+      timer = setTimeout(salvaPresenze, 1200);
+    };
+    if (store.puoScrivere()) segna(); else formAccesso(segna);
+  },
+  live(b) {
+    const p = dati.partite.find(x => x.id === b.dataset.id);
+    const altro = leggiLive();
+    if (altro && altro.id !== p.id) cancellaLive();
+    apriLive({
+      partita: p, squadra: dati.squadra, giocatori: dati.giocatori,
+      presenti: dati.giocatori.map(g => g.id).filter(g => presenza(p, g) === 'si'),
+      puoSalvare: store.puoScrivere, accedi: formAccesso, chiuso: disegna,
+      salva: (risultato, giocato) => salva(d => {
+        const q = d.partite.find(x => x.id === p.id);
+        if (!q) throw new Error('Questa partita non è più in calendario.');
+        if (q.risultato && JSON.stringify(q.risultato) !== JSON.stringify(risultato)) throw new Error('Per questa partita c’è già un altro risultato.');
+        Object.assign(q, { risultato, giocato, rinviata: false });
+      }, 'Risultato dal contapunti'),
+    });
+  },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-az]'), f = e.target.closest('[data-filtro]');
+  if (b && dati) azioni[b.dataset.az](b);
+  if (f && dati) { filtro = f.dataset.filtro; disegnaPartite(); }
+});
+
+document.addEventListener('toggle', e => { if (e.target.matches?.('.altre')) tutte = e.target.open; }, true);
+
+// Le sezioni seguono l'indirizzo, così il tasto Indietro del telefono torna alla precedente.
+function mostraVista() {
+  const v = ['partite', 'squadra'].find(x => location.hash === `#vista-${x}`) || 'prossima';
+  document.body.dataset.vista = v;
+  document.querySelectorAll('.barra a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', mostraVista);
+mostraVista();
+
+async function carica() {
+  if (occupato) return;
+  const v = versione;
+  try {
+    const d = await store.carica();
+    if (!occupato && v === versione && !$('#dlg').open) { dati = d; disegna(); }
+  } catch {
+    if (!dati) $('#prossima').innerHTML = '<p>Non riesco a caricare le partite. Controlla la connessione e riapri la pagina.</p>';
+  }
+}
+carica();
+// La prossima partita e il conto alla rovescia si aggiornano anche se la pagina resta aperta.
+document.addEventListener('visibilitychange', () => { if (document.hidden) salvaPresenze(); else if (!$('#dlg').open) carica(); });
+setInterval(() => { if (!document.hidden && !occupato && !$('#dlg').open) disegnaProssima(); }, 60000);
+if (repo && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

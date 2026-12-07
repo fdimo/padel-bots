@@ -1,0 +1,91 @@
+// Calcoli puri: nessun accesso alla pagina, così si possono provare con `node --test`.
+
+export const inizio = p => {
+  const [a, m, g] = p.data.split('-').map(Number);
+  const [h, min] = p.ora ? p.ora.split(':').map(Number) : [0, 0];
+  return new Date(a, m - 1, g, h, min);
+};
+
+// Con l'orario la partita resta "prossima" per 3 ore dall'inizio, senza orario fino a fine giornata.
+export const fine = p => {
+  const d = inizio(p);
+  if (p.ora) d.setHours(d.getHours() + 3); else d.setDate(d.getDate() + 1);
+  return d;
+};
+
+export const perData = (a, b) => inizio(a) - inizio(b);
+export const giocata = p => !!p.risultato;
+
+export function stato(p, ora = new Date()) {
+  if (giocata(p)) return 'giocata';
+  if (p.rinviata) return 'rinviata';
+  return fine(p) > ora ? 'futura' : 'senza-risultato';
+}
+
+export const prossima = (partite, ora = new Date()) =>
+  partite.filter(p => stato(p, ora) === 'futura').sort(perData)[0] || null;
+
+export function giorniMancanti(p, ora = new Date()) {
+  const [a, m, g] = p.data.split('-').map(Number);
+  return Math.round((Date.UTC(a, m - 1, g) - Date.UTC(ora.getFullYear(), ora.getMonth(), ora.getDate())) / 864e5);
+}
+
+// Regole AWT: una sola partita, tre set sempre giocati, un punto in classifica per ogni set vinto.
+const somma = (set, f) => set.reduce(([n, l], [a, b]) => f(n, l, a, b), [0, 0]);
+// Il risultato ha i tre set ({ set: [[6, 4], ...] }) oppure solo i totali ({ totali: { set, game } }).
+export const setTotali = r => r.totali ? r.totali.set : somma(r.set, (n, l, a, b) => a > b ? [n + 1, l] : [n, l + 1]);
+export const gameTotali = r => r.totali ? r.totali.game : somma(r.set, (n, l, a, b) => [n + a, l + b]);
+export const punteggio = p => setTotali(p.risultato);
+export const esito = p => { const [n, l] = punteggio(p); return n > l ? 'V' : 'P'; };
+
+// Restituisce il messaggio d'errore, oppure '' se il risultato è valido.
+export function controlla(r) {
+  const numeri = l => l.every(n => Number.isInteger(n) && n >= 0);
+  if (r.totali) {
+    const { set, game } = r.totali;
+    if (!numeri([...set, ...game])) return 'Completa tutti e quattro i totali.';
+    return set[0] + set[1] === 3 ? '' : 'I set devono essere tre in totale.';
+  }
+  if (r.set.length !== 3) return 'Servono tutti e tre i set.';
+  for (const [i, s] of r.set.entries()) {
+    if (!numeri(s)) return `Il set ${i + 1} è incompleto.`;
+    if (Math.max(...s) > 7) return `Controlla il set ${i + 1}: si arriva al massimo a 7 game.`;
+    if (s[0] === s[1]) return `Il set ${i + 1} non può finire in parità.`;
+  }
+  return '';
+}
+
+export function statistiche(partite) {
+  const giocate = partite.filter(giocata).sort(perData);
+  const r = { giocate: giocate.length, totale: [0, 0], casa: [0, 0], fuori: [0, 0], set: [0, 0], game: [0, 0], giocatori: {} };
+  for (const p of giocate) {
+    const k = esito(p) === 'V' ? 0 : 1, s = setTotali(p.risultato), g = gameTotali(p.risultato);
+    r.totale[k]++;
+    r[p.casa ? 'casa' : 'fuori'][k]++;
+    for (const i of [0, 1]) { r.set[i] += s[i]; r.game[i] += g[i]; }
+    for (const id of p.giocato || []) r.giocatori[id] = (r.giocatori[id] || 0) + 1;
+  }
+  return r;
+}
+
+// Regolamento AWT: un rinvio va recuperato entro 10 giorni dalla data originale.
+export const recupero = p => { const d = inizio(p); d.setDate(d.getDate() + 10); return d; };
+
+const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
+export const precedente = (partite, p) =>
+  partite.filter(q => q.id !== p.id && giocata(q) && norm(q.avversario) === norm(p.avversario) && inizio(q) < inizio(p)).sort(perData).pop() || null;
+
+const due = n => String(n).padStart(2, '0');
+export function ics(p, squadra) {
+  const e = s => String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const g = d => `${d.getFullYear()}${due(d.getMonth() + 1)}${due(d.getDate())}`;
+  const t = d => `${g(d)}T${due(d.getHours())}${due(d.getMinutes())}00`;
+  const da = inizio(p), a = new Date(da);
+  if (p.ora) a.setHours(a.getHours() + 2); else a.setDate(a.getDate() + 1);
+  const titolo = p.casa ? `${squadra} - ${p.avversario}` : `${p.avversario} - ${squadra}`;
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//padel//IT', 'BEGIN:VEVENT', `UID:${p.id}@padel`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    p.ora ? `DTSTART:${t(da)}` : `DTSTART;VALUE=DATE:${g(da)}`,
+    p.ora ? `DTEND:${t(a)}` : `DTEND;VALUE=DATE:${g(a)}`,
+    `SUMMARY:${e('Padel: ' + titolo)}`, `LOCATION:${e(p.luogo || '')}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}

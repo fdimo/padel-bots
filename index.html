@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1557c0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Partite di padel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona.png">
+<link rel="apple-touch-icon" href="icona.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-vista="prossima">
+<header class="band blu">
+  <div class="testa"><h1 id="squadra">Partite di padel</h1><p id="campionato"></p></div>
+  <div id="prossima"><p>Carico le partite…</p></div>
+</header>
+<main>
+  <section class="band v-partite" aria-labelledby="t-partite">
+    <div class="riga"><h2 id="t-partite">Partite</h2>
+      <div class="filtri" role="group" aria-label="Filtra le partite">
+        <button type="button" data-filtro="tutte" aria-pressed="true">Tutte</button>
+        <button type="button" data-filtro="casa" aria-pressed="false">In casa</button>
+        <button type="button" data-filtro="fuori" aria-pressed="false">Fuori</button>
+      </div></div>
+    <button type="button" class="pieno largo" data-az="nuova" id="nuova" hidden>Aggiungi partita</button>
+    <div id="partite"></div>
+  </section>
+  <section class="band tinta v-squadra" aria-labelledby="t-stat"><h2 id="t-stat">Come stiamo andando</h2><div id="stat"></div></section>
+</main>
+<footer class="band v-squadra"><button type="button" data-az="squadra" id="mod-squadra" hidden>Modifica squadra e giocatori</button><button type="button" data-az="accesso" id="accesso">Accesso per la squadra</button></footer>
+<nav class="barra" aria-label="Sezioni">
+  <a href="#vista-prossima" data-v="prossima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 5v14M7 5v14M17 5v14M7 12h10"/></svg>Prossima</a>
+  <a href="#vista-partite" data-v="partite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Partite</a>
+  <a href="#vista-squadra" data-v="squadra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20V10"/></svg>Squadra</a>
+</nav>
+<dialog id="live" aria-label="Contapunti"></dialog>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div id="avviso" role="status" aria-live="polite"></div>
+<noscript>Per vedere le partite serve JavaScript attivo.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
