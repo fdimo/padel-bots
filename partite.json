@@ -57,7 +57,9 @@
       "avversario": "MUG Mai Una Gioia Padel Team",
       "luogo": "Beach Stadium Padel Club",
       "note": "",
-      "presenze": {}
+      "presenze": {
+        "p1": "si"
+      }
     },
     {
       "id": "g3",
