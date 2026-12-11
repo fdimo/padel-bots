@@ -137,7 +137,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .l-testa td{width:32px;text-align:center}
 .l-testa td.ora{font-weight:800;background:#ffffff2e}
 .l-testa td.v{font-weight:800;color:var(--palla)}
-.l-scelta{align-self:center;justify-self:center;width:min(480px,100%);display:grid;gap:18px}
+.l-scelta{align-self:safe center;justify-self:center;width:min(480px,100%);max-height:100%;overflow-y:auto;display:grid;gap:16px}
 .l-scelta h2{font-size:44px}
 .l-scelta h3{font-size:20px;margin-bottom:8px}
 .l-scelta button{min-height:56px;font-size:18px}
@@ -154,9 +154,8 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .l-serve.on{visibility:visible}
 .l-msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:var(--ink);font-weight:700;padding:7px 14px;border-radius:8px;text-align:center;width:max-content;max-width:92%;pointer-events:none}
 .l-msg:empty{display:none}
-#live .l-fine{align-self:center;justify-self:center;width:min(440px,100%);padding:0}
+#live .l-fine{align-self:safe center;justify-self:center;width:min(440px,100%);max-height:100%;overflow-y:auto;padding:0;display:grid;gap:16px}
 .l-fine h2{font-size:52px}
-.l-set{font-size:30px;white-space:pre-wrap}
 #live .err{color:#fff;background:var(--errore);padding:8px 12px;border-radius:8px}
 #live .spunta input{accent-color:var(--palla)}
 .l-piede{display:flex;flex-wrap:wrap;gap:8px}
@@ -246,7 +245,7 @@ footer.band{display:grid}
 .parz b{font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}
 .riga-pres{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .riga-pres span{white-space:nowrap;font-weight:700}
-.blu .oggi{background:#fff;color:var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.blu .oggi{background:#fff;color:var(--ink);border-radius:12px;padding:14px 16px;margin-bottom:16px}
 .blu .oggi a{color:var(--azione);font-weight:600}
 .pp{margin:0}
 .pp>summary{display:flex;align-items:center;min-height:48px;border-top:1px solid var(--riga)}
@@ -330,3 +329,36 @@ details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .ultima .parz{margin:6px 0 4px}
 .ultima .u-link{color:var(--azione);font-weight:700;display:flex;align-items:center;gap:8px}
 .ultima .u-link::after{content:"";width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(-45deg)}
+
+/* Scelta dei giocatori a tasti, uguale nel contapunti e nel modulo */
+.scelta-gioc{border:0;padding:0;margin:0;display:block}
+.scelta-gioc legend{padding:0;margin-bottom:8px;font-weight:700}
+.tocchi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tocco{position:relative;display:block;min-height:0;font-weight:600}
+.tocco input{position:absolute;top:0;left:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.tocco>span{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1.5px solid var(--riga);border-radius:10px;color:var(--ink)}
+.tocco .av{width:30px;height:30px;border-color:var(--soft);color:var(--soft)}
+.tocco input:checked+span{border-color:var(--azione);background:var(--tinta)}
+.tocco input:checked+span .av{background:var(--azione);border:2px solid var(--azione);color:var(--su-azione)}
+.tocco input:focus-visible+span{outline:3px solid var(--azione);outline-offset:2px}
+#live .scelta-gioc legend{font:800 20px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif}
+#live .tocco>span{border-color:#ffffffa6;color:#fff;min-height:56px;font-size:18px}
+#live .tocco .av{border-color:#ffffffb3;color:#fff}
+#live .tocco input:checked+span{background:#fff;color:var(--ink);border-color:#fff}
+#live .tocco input:checked+span .av,#live [data-g][aria-pressed=true] .av{background:var(--palla);border:2px solid var(--palla);color:var(--ink)}
+#live .tocco input:focus-visible+span{outline-color:var(--palla)}
+/* Contapunti: iniziali sui tasti dei giocatori, pallina su chi serve, set a riquadri come nella pagina */
+#live [data-g]{gap:10px;justify-content:flex-start;padding-inline:12px}
+#live [data-g] .av{width:30px;height:30px}
+#live [data-serve][aria-pressed=true]::before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--palla);box-shadow:0 0 0 2px var(--ink);margin-right:10px}
+#live .parz{margin:0}
+#live .parz li{border-color:#ffffffa6;color:#fff}
+#live .parz li.v{background:var(--palla);border-color:var(--palla);color:var(--ink)}
+#live .l-fine h2{line-height:1}
+.l-testa th{font-size:17px}
+@media(orientation:landscape) and (max-height:500px){
+.l-fine h2,.l-scelta h2{font-size:34px}
+.l-scelta{gap:10px}
+#live .l-fine{gap:10px}
+.l-scelta button,#live .tocco>span{min-height:48px}
+}

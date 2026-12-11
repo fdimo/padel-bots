@@ -23,6 +23,7 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
   let ultimo = 0, blocco = null, cambio = false, aperto = false, serv = null, sel = [];
   const nomi = [squadra, partita.avversario];
   const nome = id => giocatori.find(g => g.id === id)?.nome || '';
+  const iniziale = n => [...n.trim()][0]?.toUpperCase() || '';
 
   d.innerHTML = `
     <div class="l-testa"><table><tbody>${[0, 1].map(() => '<tr><th scope="row"></th><td></td><td></td><td></td></tr>').join('')}</tbody></table>
@@ -35,14 +36,16 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
       <div class="azioni coppia"><button type="button" data-l="indietro">Torna al punteggio</button><button type="button" class="si" data-l="conferma"></button></div>
     </div>
     <div class="l-campo">${[0, 1].map(i => `<button type="button" data-punto="${i}"><span class="l-nome"></span><span class="l-chi"></span><b class="cond"></b><span class="l-serve">Al servizio</span></button>`).join('')}<p class="l-msg" role="status"></p></div>
-    <form class="l-fine"><h2></h2><p class="l-set cond"></p>
-      <fieldset><legend>Chi ha giocato</legend><div class="l-fine-chi"></div></fieldset>
+    <form class="l-fine"><h2 class="cond"></h2><ol class="parz l-set" aria-label="Game per set"></ol>
+      <fieldset class="scelta-gioc"><legend>Chi ha giocato</legend><div class="l-fine-chi tocchi"></div></fieldset>
       <p class="err" role="alert"></p><button type="submit" class="si"></button></form>
     <div class="l-piede"><button type="button" data-l="annulla">Annulla</button><button type="button" data-l="cambio">Cambio giocatori</button><button type="button" data-l="tempo">Tempo scaduto</button><button type="button" data-l="azzera">Azzera</button></div>`;
   $$('th').forEach((x, i) => { x.textContent = nomi[i]; });
   $$('[data-serve]').forEach((x, i) => { x.textContent = nomi[i]; });
   $$('.l-nome').forEach((x, i) => { x.textContent = nomi[i]; });
-  $$('[data-g]').forEach(x => { x.textContent = nome(x.dataset.g); });
+  // Iniziale nel cerchio, come sulla pagina iniziale.
+  const avatar = n => { const a = document.createElement('span'); a.className = 'av'; a.setAttribute('aria-hidden', 'true'); a.textContent = iniziale(n); return a; };
+  $$('[data-g]').forEach(x => { x.replaceChildren(avatar(nome(x.dataset.g)), nome(x.dataset.g)); });
 
   function messaggio(s) {
     const e = s.evento, m = [];
@@ -100,9 +103,10 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
       // Chi è stato in campo almeno una volta; se nessuno è stato segnato, chi aveva confermato.
       const inCampo = [...new Set(live.eventi.flatMap(e => e?.c || []))];
       for (const g of giocatori) {
-        const l = document.createElement('label'), c = document.createElement('input');
-        l.className = 'spunta'; c.type = 'checkbox'; c.value = g.id; c.checked = (inCampo.length ? inCampo : presenti).includes(g.id);
-        l.append(c, g.nome);
+        const l = document.createElement('label'), c = document.createElement('input'), v = document.createElement('span');
+        l.className = 'tocco'; c.type = 'checkbox'; c.value = g.id; c.checked = (inCampo.length ? inCampo : presenti).includes(g.id);
+        v.append(avatar(g.nome), g.nome);
+        l.append(c, v);
         $('.l-fine-chi').append(l);
       }
     }
@@ -110,7 +114,11 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
     if (s.finita) {
       const v = s.set.filter(([a, b]) => a > b).length;
       $('.l-fine h2').textContent = `${v > 1 ? 'Vinta' : 'Persa'} ${v}-${3 - v}`;
-      $('.l-set').textContent = s.set.map(x => x.join('-')).join('   ');
+      $('.l-set').replaceChildren(...s.set.map(([a, b], i) => {
+        const li = document.createElement('li'), k = document.createElement('small'), n = document.createElement('b');
+        li.className = a > b ? 'v' : ''; k.textContent = `Set ${i + 1}`; n.textContent = `${a}-${b}`;
+        li.append(k, n); return li;
+      }));
       $('.l-fine [type=submit]').textContent = puoSalvare() ? 'Salva il risultato' : 'Accedi per salvare';
     }
     return s;

@@ -306,7 +306,7 @@ function formPartita(p) {
     <label class="spunta"><input type="checkbox" name="rinviata" ${p?.rinviata ? 'checked' : ''}>Rinviata, nuova data da definire</label>
     <details ${futura ? '' : 'open'}><summary>Risultato</summary><div class="dett">
       <div class="dett parziali">${testa}${[0, 1, 2].map(k => coppiaCampi(`Set ${k + 1}`, r?.set?.[k], 1)).join('')}</div>
-      <fieldset><legend>Chi ha giocato</legend>${dati.giocatori.map(x => `<label class="spunta"><input type="checkbox" name="giocato" value="${h(x.id)}" ${inCampo(x)}>${h(x.nome)}</label>`).join('')}</fieldset>
+      <fieldset class="scelta-gioc"><legend>Chi ha giocato</legend><div class="tocchi">${dati.giocatori.map(x => `<label class="tocco"><input type="checkbox" name="giocato" value="${h(x.id)}" ${inCampo(x)}><span><span class="av" aria-hidden="true">${h(iniziali(x.nome))}</span>${h(x.nome)}</span></label>`).join('')}</div></fieldset>
       <details ${r?.totali ? 'open' : ''}><summary>Ho solo i totali</summary><div class="dett totali">${testa}${coppiaCampi('Set', r?.totali?.set, 1)}${coppiaCampi('Game', r?.totali?.game, 2)}</div><p class="soft">Valgono solo se i tre set qui sopra sono vuoti.</p></details></div></details>`,
   'Salva', async f => {
     const x = Object.fromEntries(new FormData(f));
