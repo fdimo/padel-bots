@@ -1,37 +1,48 @@
-// Contapunti a schermo intero. Ogni punto resta salvato sul telefono: se la pagina si chiude, si riprende da lì.
+// Contapunti a schermo intero. Ogni tocco resta salvato sul telefono: se la pagina si chiude, si riprende da lì.
 import { calcola, puoScadere } from './punti.js';
 
 const K = `padel:live:${location.pathname}`;
-export const leggiLive = () => { try { return JSON.parse(localStorage.getItem(K)); } catch { return null; } };
+export function leggiLive() {
+  try {
+    const l = JSON.parse(localStorage.getItem(K));
+    // Formato della prima versione: { primo, eventi } con il servizio scelto una volta sola.
+    if (l && 'primo' in l) { if (l.primo !== null) l.eventi.unshift({ s: l.primo }); delete l.primo; }
+    return l;
+  } catch { return null; }
+}
 const scriviLive = l => { try { l ? localStorage.setItem(K, JSON.stringify(l)) : localStorage.removeItem(K); } catch { /* si continua senza salvataggio */ } };
 export const cancellaLive = () => scriviLive(null);
+
+const stessi = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 
 // partita, squadra, giocatori: cosa mostrare; presenti: id già confermati; puoSalvare, accedi, salva: funzioni della pagina.
 export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, accedi, salva, chiuso }) {
   const d = document.querySelector('#live'), $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
   const salvato = leggiLive();
-  let live = salvato?.id === partita.id ? salvato : { id: partita.id, primo: null, eventi: [] };
-  let ultimo = 0, blocco = null;
+  let live = salvato?.id === partita.id ? salvato : { id: partita.id, eventi: [] };
+  let ultimo = 0, blocco = null, cambio = false, aperto = false, serv = null, sel = [];
   const nomi = [squadra, partita.avversario];
+  const nome = id => giocatori.find(g => g.id === id)?.nome || '';
 
   d.innerHTML = `
     <div class="l-testa"><table><tbody>${[0, 1].map(() => '<tr><th scope="row"></th><td></td><td></td><td></td></tr>').join('')}</tbody></table>
       <button type="button" data-l="chiudi">Chiudi</button></div>
-    <div class="l-inizio"><h2>Chi serve per primo?</h2><div class="azioni">${[0, 1].map(i => `<button type="button" data-primo="${i}"></button>`).join('')}</div></div>
-    <div class="l-campo">${[0, 1].map(i => `<button type="button" data-punto="${i}"><span class="l-nome"></span><b class="cond"></b><span class="l-serve">Al servizio</span></button>`).join('')}<p class="l-msg" role="status"></p></div>
+    <div class="l-scelta">
+      <h2 class="cond"></h2><p class="l-ultimo"></p>
+      <div class="l-serv"><h3>Chi serve per primo?</h3><div class="azioni coppia">${[0, 1].map(i => `<button type="button" data-serve="${i}" aria-pressed="false"></button>`).join('')}</div><p class="l-hint"></p></div>
+      <div><h3>In campo per noi</h3><div class="l-gioc azioni coppia">${giocatori.map(g => `<button type="button" data-g="${g.id}" aria-pressed="false"></button>`).join('')}</div></div>
+      <p class="err" role="alert"></p>
+      <div class="azioni coppia"><button type="button" data-l="indietro">Torna al punteggio</button><button type="button" class="si" data-l="conferma"></button></div>
+    </div>
+    <div class="l-campo">${[0, 1].map(i => `<button type="button" data-punto="${i}"><span class="l-nome"></span><span class="l-chi"></span><b class="cond"></b><span class="l-serve">Al servizio</span></button>`).join('')}<p class="l-msg" role="status"></p></div>
     <form class="l-fine"><h2></h2><p class="l-set cond"></p>
-      <fieldset><legend>Chi ha giocato</legend><div class="l-chi"></div></fieldset>
+      <fieldset><legend>Chi ha giocato</legend><div class="l-fine-chi"></div></fieldset>
       <p class="err" role="alert"></p><button type="submit" class="si"></button></form>
-    <div class="l-piede"><button type="button" data-l="annulla">Annulla punto</button><button type="button" data-l="tempo">Tempo scaduto</button><button type="button" data-l="azzera">Azzera</button></div>`;
+    <div class="l-piede"><button type="button" data-l="annulla">Annulla</button><button type="button" data-l="cambio">Cambio giocatori</button><button type="button" data-l="tempo">Tempo scaduto</button><button type="button" data-l="azzera">Azzera</button></div>`;
   $$('th').forEach((x, i) => { x.textContent = nomi[i]; });
-  $$('[data-primo]').forEach((x, i) => { x.textContent = nomi[i]; });
+  $$('[data-serve]').forEach((x, i) => { x.textContent = nomi[i]; });
   $$('.l-nome').forEach((x, i) => { x.textContent = nomi[i]; });
-  for (const g of giocatori) {
-    const l = document.createElement('label'), c = document.createElement('input');
-    l.className = 'spunta'; c.type = 'checkbox'; c.value = g.id; c.checked = presenti.includes(g.id);
-    l.append(c, g.nome);
-    $('.l-chi').append(l);
-  }
+  $$('[data-g]').forEach(x => { x.textContent = nome(x.dataset.g); });
 
   function messaggio(s) {
     const e = s.evento, m = [];
@@ -44,23 +55,58 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
   }
 
   function mostra() {
-    const s = calcola(live), iniziata = live.primo !== null;
-    $('.l-inizio').hidden = iniziata;
-    $('.l-campo').hidden = !iniziata || s.finita;
+    const s = calcola(live), scelta = !s.finita && (s.chiedi || cambio);
+    // Appena si apre la scelta, si parte da chi era già in campo (o dai primi presenti).
+    if (scelta && !aperto) {
+      sel = s.campo.length ? [...s.campo] : presenti.slice(0, 2);
+      serv = null;
+      $('.l-scelta .err').textContent = '';
+    }
+    aperto = scelta;
+    $('.l-scelta').hidden = !scelta;
+    $('.l-campo').hidden = scelta || s.finita;
     $('.l-fine').hidden = !s.finita;
+
     $$('tr').forEach((r, i) => [...r.cells].slice(1).forEach((c, k) => {
       const g = s.set[k] || (k === s.set.length ? s.game : null);
       c.textContent = g ? g[i] : '';
       c.className = k === s.set.length ? 'ora' : s.set[k]?.[i] > s.set[k]?.[1 - i] ? 'v' : '';
     }));
+
+    if (scelta) {
+      const nuovoSet = s.chiedi;
+      $('.l-scelta h2').textContent = nuovoSet ? `Set ${s.set.length + 1}` : 'Cambio giocatori';
+      $('.l-ultimo').textContent = nuovoSet && s.evento?.tipo === 'set' ? messaggio(s) : '';
+      $('.l-serv').hidden = !nuovoSet;
+      $('.l-hint').textContent = s.set.length ? `Con la normale alternanza toccherebbe a ${nomi[s.suggerito]}.` : '';
+      $$('[data-serve]').forEach(b => b.setAttribute('aria-pressed', String(serv === Number(b.dataset.serve))));
+      $$('[data-g]').forEach(b => b.setAttribute('aria-pressed', String(sel.includes(b.dataset.g))));
+      $('[data-l=indietro]').hidden = nuovoSet;
+      $('[data-l=conferma]').textContent = nuovoSet ? 'Inizia il set' : 'Conferma';
+    }
+
     $$('[data-punto]').forEach((b, i) => {
       b.querySelector('b').textContent = s.testo[i] ?? '';
       b.querySelector('.l-serve').classList.toggle('on', s.serve === i);
       b.setAttribute('aria-label', `Punto ${nomi[i]}, ora ${s.testo[i]}${s.serve === i ? ', al servizio' : ''}`);
     });
+    $('.l-chi').textContent = s.campo.map(nome).join(' e ');
     $('.l-msg').textContent = messaggio(s);
-    $('[data-l=annulla]').disabled = !iniziata;
-    $('[data-l=tempo]').hidden = !puoScadere(s);
+    $('[data-l=annulla]').disabled = !live.eventi.length;
+    $('[data-l=cambio]').hidden = scelta || s.finita || !live.eventi.length;
+    $('[data-l=tempo]').hidden = scelta || !puoScadere(s);
+
+    if (s.finita && !$('.l-fine-chi').childElementCount) {
+      // Chi è stato in campo almeno una volta; se nessuno è stato segnato, chi aveva confermato.
+      const inCampo = [...new Set(live.eventi.flatMap(e => e?.c || []))];
+      for (const g of giocatori) {
+        const l = document.createElement('label'), c = document.createElement('input');
+        l.className = 'spunta'; c.type = 'checkbox'; c.value = g.id; c.checked = (inCampo.length ? inCampo : presenti).includes(g.id);
+        l.append(c, g.nome);
+        $('.l-fine-chi').append(l);
+      }
+    }
+    if (!s.finita) $('.l-fine-chi').replaceChildren();
     if (s.finita) {
       const v = s.set.filter(([a, b]) => a > b).length;
       $('.l-fine h2').textContent = `${v > 1 ? 'Vinta' : 'Persa'} ${v}-${3 - v}`;
@@ -78,7 +124,14 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
   d.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.primo) { live.primo = Number(b.dataset.primo); ultimo = Date.now(); aggiorna(); }
+    const s = calcola(live);
+    if (b.dataset.serve) { serv = Number(b.dataset.serve); mostra(); }
+    if (b.dataset.g) {
+      const id = b.dataset.g;
+      // In campo sono sempre due: scegliendone un terzo esce il primo scelto.
+      sel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id].slice(-2);
+      mostra();
+    }
     if (b.dataset.punto) {
       if (Date.now() - ultimo < 350) return; // evita i doppi tocchi
       ultimo = Date.now();
@@ -86,10 +139,25 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
       navigator.vibrate?.(30);
       aggiorna();
     }
-    if (b.dataset.l === 'annulla') { if (live.eventi.length) live.eventi.pop(); else live.primo = null; aggiorna(); }
-    if (b.dataset.l === 'tempo' && confirm('Tempo scaduto? Se i game sono pari, il game in corso diventa decisivo. Altrimenti il set va a chi è avanti.')) { live.eventi.push('T'); aggiorna(); }
-    if (b.dataset.l === 'azzera' && confirm('Cancellare tutto il punteggio e ricominciare?')) { live = { id: partita.id, primo: null, eventi: [] }; aggiorna(); }
-    if (b.dataset.l === 'chiudi') d.close();
+    const azione = b.dataset.l;
+    if (azione === 'conferma') {
+      const err = $('.l-scelta .err');
+      if (s.chiedi && serv === null) { err.textContent = 'Scegli chi serve per primo.'; return; }
+      if (sel.length !== 2) { err.textContent = 'Scegli i due giocatori in campo.'; return; }
+      const ev = {};
+      if (s.chiedi) ev.s = serv;
+      if (!stessi(sel, s.campo)) ev.c = [...sel];
+      if (Object.keys(ev).length) live.eventi.push(ev);
+      cambio = false;
+      ultimo = Date.now();
+      aggiorna();
+    }
+    if (azione === 'cambio') { cambio = true; mostra(); }
+    if (azione === 'indietro') { cambio = false; mostra(); }
+    if (azione === 'annulla') { cambio = false; live.eventi.pop(); aperto = false; aggiorna(); }
+    if (azione === 'tempo' && confirm('Tempo scaduto? Se i game sono pari, il game in corso diventa decisivo. Altrimenti il set va a chi è avanti.')) { live.eventi.push('T'); aggiorna(); }
+    if (azione === 'azzera' && confirm('Cancellare tutto il punteggio e ricominciare?')) { live = { id: partita.id, eventi: [] }; cambio = aperto = false; aggiorna(); }
+    if (azione === 'chiudi') d.close();
   };
   $('.l-fine').onsubmit = async e => {
     e.preventDefault();
@@ -98,7 +166,7 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
     errore.textContent = '';
     tasti.forEach(x => { x.disabled = true; });
     try {
-      await salva({ set: calcola(live).set }, $$('.l-chi input:checked').map(x => x.value));
+      await salva({ set: calcola(live).set, cronaca: live.eventi }, $$('.l-fine-chi input:checked').map(x => x.value));
       scriviLive(null);
       d.close();
     } catch (x) { errore.textContent = `${x.message} Il punteggio resta su questo telefono.`; } finally { tasti.forEach(x => { x.disabled = false; }); }
@@ -107,7 +175,7 @@ export function apriLive({ partita, squadra, giocatori, presenti, puoSalvare, ac
     document.removeEventListener('visibilitychange', sveglio);
     blocco?.release().catch(() => {});
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    if (live.primo === null) scriviLive(null);
+    if (!live.eventi.length) scriviLive(null);
     chiuso();
   };
 

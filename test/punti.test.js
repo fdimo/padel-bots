@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcola } from '../punti.js';
+import { analisi } from '../logic.js';
 
 const punti = t => [...t].map(Number);
 const game = (chi, n = 1) => Array(4 * n).fill(chi);
-const c = (...eventi) => calcola({ primo: 0, eventi: eventi.flat() });
+const c = (...eventi) => calcola({ eventi: [{ s: 0 }, ...eventi.flat()] });
 const seiPari = [...game(0, 5), ...game(1, 5), ...game(0), ...game(1)];
 
 test('punti classici, un vantaggio e poi star point', () => {
@@ -36,16 +37,44 @@ test('si giocano sempre tre set, poi la partita è finita', () => {
   assert.deepEqual([s.finita, s.set], [true, [[6, 0], [6, 0], [0, 6]]]);
 });
 test('tempo scaduto nel terzo set', () => {
-  assert.deepEqual(c(game(0, 12), game(1, 2), 'T').set[2], [0, 2]);
+  assert.deepEqual(c(game(0, 12), game(1, 2), punti('0'), 'T').set[2], [0, 2]);
   const pari = c(game(0, 12), game(1), game(0), 'T');
   assert.deepEqual([pari.decisivo, pari.finita], [true, false]);
   assert.deepEqual(c(game(0, 12), game(1), game(0), 'T', game(1)).set[2], [1, 2]);
   assert.deepEqual(c(game(0), 'T').set, []);
+  assert.equal(c(game(0, 12), game(1, 2), punti('0'), 'T').storia.length, 14);
 });
 test('servizio e cambio campo', () => {
   assert.equal(c().serve, 0);
   assert.equal(c(game(0)).serve, 1);
   assert.deepEqual([c(game(0)).cambio, c(game(0, 2)).cambio, c(game(0, 3)).cambio], [true, false, true]);
   assert.deepEqual(['', '0', '00', '000', '0000'].map(t => c(seiPari, punti(t)).serve), [0, 1, 1, 0, 0]);
-  assert.equal(c(seiPari, punti('0000000')).serve, 1);
+});
+test('a ogni set si chiede chi serve, con il suggerimento dell’alternanza', () => {
+  assert.equal(calcola({ eventi: [] }).chiedi, true);
+  assert.equal(c().chiedi, false);
+  const dopo = c(seiPari, punti('0000000'));
+  assert.deepEqual([dopo.chiedi, dopo.suggerito, dopo.serve], [true, 1, 1]);
+  const scelto = c(seiPari, punti('0000000'), { s: 0 });
+  assert.deepEqual([scelto.chiedi, scelto.serve], [false, 0]);
+  assert.equal(c(seiPari, punti('0000000'), { s: 0 }, game(1)).serve, 1);
+});
+test('storia dei game con servizio e giocatori in campo', () => {
+  const s = calcola({ eventi: [{ s: 1, c: ['a', 'b'] }, ...punti('00011100'), { c: ['a', 'c'] }, 1, 1, 0, 0, 0, 0] });
+  assert.equal(s.storia.length, 2);
+  assert.deepEqual(s.storia[0], { set: 1, n: 1, serve: 1, campo: ['a', 'b'], punti: punti('00011100'), chi: 0, tb: false, decisivo: false, dopo: [1, 0] });
+  assert.deepEqual([s.storia[1].campo, s.storia[1].serve, s.storia[1].chi, s.storia[1].dopo], [['a', 'c'], 0, 0, [2, 0]]);
+  assert.deepEqual(s.campo, ['a', 'c']);
+});
+test('analisi: chiusura dei game, servizio e coppie', () => {
+  const a = analisi([[{ s: 0, c: ['a', 'b'] },
+    ...punti('0000'),        // 40-0 chiuso subito, al servizio
+    ...punti('00011111'),    // 40-0 ripreso e perso ai vantaggi, in risposta
+    ...punti('00011100'),    // 40-0 finito ai vantaggi e vinto, al servizio
+    ...punti('11101'),       // sotto 0-40, perso
+  ]]);
+  assert.deepEqual(a.avanti, { su: 3, subito: 1, vantaggi: 2, vantaggiVinti: 1, persi: 1 });
+  assert.deepEqual(a.sotto, { su: 1, recuperati: 0 });
+  assert.deepEqual([a.servizio, a.risposta], [[2, 0], [0, 2]]);
+  assert.deepEqual(a.coppie['a|b'], { ids: ['a', 'b'], v: 2, p: 2 });
 });

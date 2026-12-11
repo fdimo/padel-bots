@@ -1,4 +1,5 @@
 import * as L from './logic.js';
+import { calcola, testoPunti } from './punti.js';
 import { creaStore, trovaRepo } from './store.js';
 import { apriLive, cancellaLive, leggiLive } from './live.js';
 
@@ -34,6 +35,45 @@ const dettaglio = r => r.set ? r.set.map(s => s.join('-')).join('  ') : `game ${
 const parziali = r => r.set
   ? `<ol class="parz" aria-label="Game per set">${r.set.map(([a, b], i) => `<li class="${a > b ? 'v' : ''}"><small>Set ${i + 1}</small><b>${h(a)}-${h(b)}</b></li>`).join('')}</ol>`
   : `<p class="set-riga">${h(dettaglio(r))}</p>`;
+
+// Punto per punto: dopo ogni punto il punteggio, sempre con il nostro per primo; i punti vinti sono pieni.
+function rigaGame(g) {
+  let a = 0, b = 0;
+  // L'ultimo punto chiude il game: si scrive "Game" (nel tie-break resta il punteggio finale).
+  const prog = g.punti.map((p, i) => {
+    if (p) b++; else a++;
+    const fine = i === g.punti.length - 1 && !g.tb;
+    return `<li class="${p ? '' : 'n'}">${fine ? 'Game' : testoPunti(a, b, g.tb).join('-')}</li>`;
+  }).join('');
+  const chi = [g.serve ? 'servono loro' : 'serviamo noi', ...(g.campo.length ? [g.campo.map(nome).join(' e ')] : [])].join(', ');
+  return `<li class="${g.chi ? '' : 'vinto'}"><div class="gtesta"><b>${g.tb ? 'Tie-break' : `Game ${g.n}`}</b><span class="cond">${g.dopo.join('-')}</span></div>
+    <p class="soft">${h(chi)}</p><ol class="prog" aria-label="Punteggio dopo ogni punto">${prog}</ol></li>`;
+}
+
+function riassunto(a) {
+  const pct = (n, d) => d ? ` (${Math.round(100 * n / d)}%)` : '';
+  const righe = [];
+  if (a.avanti.su) righe.push(['Da 40-0 o 40-15 per noi', `${a.avanti.su} game: chiusi subito ${a.avanti.subito}${pct(a.avanti.subito, a.avanti.su)}, arrivati ai vantaggi ${a.avanti.vantaggi} (vinti ${a.avanti.vantaggiVinti}), persi ${a.avanti.persi}`]);
+  if (a.sotto.su) righe.push(['Da 0-40 o 15-40 per loro', `${a.sotto.su} game: recuperati ${a.sotto.recuperati}`]);
+  const sv = a.servizio[0] + a.servizio[1], rs = a.risposta[0] + a.risposta[1];
+  if (sv) righe.push(['Al servizio', `tenuti ${a.servizio[0]} su ${sv}${pct(a.servizio[0], sv)}`]);
+  if (rs) righe.push(['In risposta', `break fatti ${a.risposta[0]} su ${rs}${pct(a.risposta[0], rs)}`]);
+  if (a.star[0] + a.star[1]) righe.push(['Star point', `vinti ${a.star[0]} su ${a.star[0] + a.star[1]}`]);
+  return righe.length ? `<dl class="analisi">${righe.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+}
+
+const coppie = a => {
+  const l = Object.values(a.coppie).sort((x, y) => (y.v + y.p) - (x.v + x.p));
+  return l.length ? `<table class="tab-coppie"><thead><tr><th>In campo</th><th>Game vinti</th><th>Persi</th></tr></thead><tbody>${l.map(x => `<tr><td>${h(x.ids.map(nome).join(' e '))}</td><td>${x.v}</td><td>${x.p}</td></tr>`).join('')}</tbody></table>` : '';
+};
+
+function puntoPerPunto(r) {
+  if (!r.cronaca) return '';
+  const storia = calcola({ eventi: r.cronaca }).storia, a = L.analisi([r.cronaca]);
+  const set = [1, 2, 3].map(k => storia.filter(g => g.set === k)).filter(l => l.length);
+  return `<details class="pp"><summary>Punto per punto</summary>${riassunto(a)}${coppie(a)}
+    ${set.map(l => `<h4>Set ${l[0].set}</h4><ol class="giochi">${l.map(rigaGame).join('')}</ol>`).join('')}</details>`;
+}
 
 function riepilogo(p) {
   const chi = (p.giocato || []).map(nome).join(', ');
@@ -82,7 +122,8 @@ function disegnaProssima() {
   // Il giorno della partita il contapunti sale in cima, subito sotto il campo.
   const subito = L.giorniMancanti(p) <= 0 || !!leggiLive(), vivo = `<div class="vivo">${tastoLive(p)}</div>`;
   const daFare = m && dati.partite.filter(x => L.stato(x) === 'senza-risultato').sort(L.perData).pop();
-  $('#prossima').innerHTML = `${daFare ? `<button type="button" class="manca" data-az="modifica" data-id="${h(daFare.id)}">Manca il risultato contro ${h(daFare.avversario)}: inseriscilo</button>` : ''}<div class="prox">
+  const oggi = dati.partite.find(x => L.giocata(x) && L.giorniMancanti(x) === 0);
+  $('#prossima').innerHTML = `${daFare ? `<button type="button" class="manca" data-az="modifica" data-id="${h(daFare.id)}">Manca il risultato contro ${h(daFare.avversario)}: inseriscilo</button>` : ''}${oggi ? `<div class="oggi"><p><b>Oggi contro ${h(oggi.avversario)}: ${ESITO[L.esito(oggi)].toLowerCase()} ${L.punteggio(oggi).join('-')}</b></p>${parziali(oggi.risultato)}<a href="#vista-partite">Vedi il dettaglio</a></div>` : ''}<div class="prox">
     <div class="titolo"><h2>${p.casa ? 'In casa contro' : 'Fuori casa contro'} ${h(p.avversario)}</h2>
       <p>${h(quando(p))}${p.luogo ? `, ${h(p.luogo)}` : ''}${p.giornata ? ` (${h(p.giornata)}ª giornata)` : ''}</p></div>
     <div><div class="campo ${p.casa ? '' : 'fuori'}">
@@ -90,7 +131,7 @@ function disegnaProssima() {
       ${inCampo.map((x, i) => `<span class="g p${i} ${st(x.id)}" aria-hidden="true">${h(iniziali(x.nome))}</span>`).join('')}
       <div class="conto">${contoAllaRovescia(p)}</div></div></div>
     <div class="dett">${subito ? vivo : ''}
-      <div><h3>Chi c’è: ${dati.giocatori.filter(x => st(x.id) === 'si').length} su ${dati.giocatori.length}</h3>
+      <div><div class="riga-pres"><h3>Presenze per ${h(fmt(p, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span>${dati.giocatori.filter(x => st(x.id) === 'si').length} su ${dati.giocatori.length}</span></div>
         <ul class="presenze">${dati.giocatori.map(x => `<li><span>${h(x.nome)}</span>${tasti(x)}</li>`).join('')}</ul></div>
       ${p.note ? `<p>${h(p.note)}</p>` : ''}
       ${prec ? `<p>L’ultima volta contro di loro: ${ESITO[L.esito(prec)].toLowerCase()} ${L.punteggio(prec).join('-')}.</p>` : ''}
@@ -109,7 +150,7 @@ function rigaPartita(p) {
     <div><h3>${h(p.avversario)}</h3><p class="soft">${p.giornata ? `${h(p.giornata)}ª giornata, ${dove(p).toLowerCase()}` : dove(p)}${!fatta && p.ora ? `, ore ${h(p.ora)}` : ''}${p.luogo ? `, ${h(p.luogo)}` : ''}</p>${manca ? `<p><b>${manca}</b></p>` : ''}</div>
     <div class="ris cond">${ris}</div>
     <div class="sotto">
-      ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
+      ${fatta ? `${parziali(p.risultato)}${puntoPerPunto(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
       ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
       ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div></article>`;
 }
@@ -135,6 +176,7 @@ function disegnaStat() {
   const numero = (b, t) => `<div><b class="cond">${b}</b>${t}</div>`;
   const diff = s.game[0] - s.game[1];
   const righe = dati.giocatori.map(g => [g.nome, s.giocatori[g.id] || 0]).sort((a, b) => b[1] - a[1]);
+  const cronache = dati.partite.filter(p => p.risultato?.cronaca).map(p => p.risultato.cronaca), a = L.analisi(cronache);
   $('#stat').innerHTML = `<div class="numeri">
       ${numero(s.set[0], `${s.set[0] === 1 ? 'punto' : 'punti'} su ${s.giocate * 3} disponibili`)}
       ${numero(s.totale.join('-'), 'partite vinte e perse')}
@@ -142,7 +184,10 @@ function disegnaStat() {
       <div><div class="serie">${ultime.map(p => `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]} contro ${h(p.avversario)}" title="${h(p.avversario)} ${L.punteggio(p).join('-')}">${L.esito(p)}</span>`).join('')}</div>ultimi risultati</div></div>
     <p>In casa: <b>${s.casa.join('-')}</b>. Fuori casa: <b>${s.fuori.join('-')}</b>. Ogni set vinto vale un punto in classifica.</p>
     <div class="giocatori"><h3>Presenze</h3><table><tbody>
-      ${righe.map(([n, x]) => `<tr><td>${h(n)}</td><td>${x} su ${s.giocate}</td></tr>`).join('')}</tbody></table></div>`;
+      ${righe.map(([n, x]) => `<tr><td>${h(n)}</td><td>${x} su ${s.giocate}</td></tr>`).join('')}</tbody></table></div>
+    <div class="giocatori"><h3>Come chiudiamo i game</h3>${cronache.length
+      ? `<p class="soft">${cronache.length === 1 ? 'Dalla partita segnata' : `Dalle ${cronache.length} partite segnate`} con il contapunti.</p>${riassunto(a)}${coppie(a)}`
+      : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
 }
 
 function disegna() {
@@ -240,6 +285,7 @@ function formPartita(p) {
     if (!x.avversario.trim()) throw new Error('Scrivi il nome dell’avversario.');
     if (!/^\d{4}-\d\d-\d\d$/.test(x.data)) throw new Error('Scegli la data.');
     const risultato = leggiRisultato(f);
+    if (risultato?.set && p?.risultato?.cronaca && JSON.stringify(risultato.set) === JSON.stringify(p.risultato.set)) risultato.cronaca = p.risultato.cronaca;
     const giocato = risultato ? new FormData(f).getAll('giocato') : undefined;
     const nuovi = { avversario: x.avversario.trim(), data: x.data, ora: x.ora, casa: !!x.casa, luogo: x.luogo.trim(), note: x.note.trim(), rinviata: !!x.rinviata && !risultato, giornata: Number(x.giornata) || null, risultato: risultato || undefined, giocato };
     const id = p?.id || nuovoId();

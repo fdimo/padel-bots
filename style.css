@@ -134,9 +134,13 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .l-testa td{width:32px;text-align:center}
 .l-testa td.ora{font-weight:800;background:#ffffff2e}
 .l-testa td.v{font-weight:800;color:var(--palla)}
-.l-inizio{place-self:center;text-align:center;display:grid;gap:18px}
-.l-inizio .azioni{display:grid}
-.l-inizio button{min-height:64px;font-size:20px}
+.l-scelta{align-self:center;justify-self:center;width:min(480px,100%);display:grid;gap:18px}
+.l-scelta h2{font-size:44px}
+.l-scelta h3{font-size:20px;margin-bottom:8px}
+.l-scelta button{min-height:56px;font-size:18px}
+#live .l-scelta [aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}
+.l-hint{font-size:15px;margin-top:6px}
+.l-chi{font-size:15px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .l-campo{position:relative;display:grid;grid-template-rows:1fr 1fr;border:3px solid #fff;border-radius:3px;background:var(--campo)}
 #live .l-campo button{border:0;border-radius:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:16px 12px;justify-items:center;background:none}
 #live .l-campo button:active{background:#ffffff2e}
@@ -235,3 +239,24 @@ footer.band{display:grid}
 .parz li.v{background:var(--azione);color:var(--su-azione)}
 .parz small{display:block;font-size:13px;line-height:1.2}
 .parz b{font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}
+.riga-pres{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.riga-pres span{white-space:nowrap;font-weight:700}
+.blu .oggi{background:#fff;color:var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.blu .oggi a{color:var(--azione);font-weight:600}
+.pp{margin:6px 0 10px}
+.pp>summary{color:var(--azione)}
+.pp h4{font:800 18px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:16px 0 6px}
+.analisi{margin:4px 0 12px;display:grid;gap:8px}
+.analisi div{border-left:3px solid var(--azione);padding-left:10px}
+.analisi dt{font-weight:700}
+.analisi dd{margin:0}
+.tab-coppie{margin-bottom:8px}
+.giochi{list-style:none;margin:0;padding:0}
+.giochi>li{border-top:1px solid var(--riga);padding:8px 0}
+.gtesta{display:flex;justify-content:space-between;gap:12px}
+.gtesta span{font-size:20px;font-variant-numeric:tabular-nums}
+.giochi>li.vinto .gtesta b::after{content:" vinto";font-weight:600;color:var(--azione)}
+.giochi .soft{font-size:14px}
+.prog{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+.prog li{font-size:14px;line-height:1;padding:6px 7px;border-radius:6px;border:1.5px solid var(--riga);color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog li.n{background:var(--azione);border-color:var(--azione);color:var(--su-azione)}

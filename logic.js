@@ -1,3 +1,5 @@
+import { calcola } from './punti.js';
+
 // Calcoli puri: nessun accesso alla pagina, così si possono provare con `node --test`.
 
 export const inizio = p => {
@@ -88,4 +90,35 @@ export function ics(p, squadra) {
     p.ora ? `DTSTART:${t(da)}` : `DTSTART;VALUE=DATE:${g(da)}`,
     p.ora ? `DTEND:${t(a)}` : `DTEND;VALUE=DATE:${g(a)}`,
     `SUMMARY:${e('Padel: ' + titolo)}`, `LOCATION:${e(p.luogo || '')}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
+// Come chiudiamo i game, dalle partite segnate con il contapunti (tie-break esclusi).
+export function analisi(cronache) {
+  const r = { game: 0, avanti: { su: 0, subito: 0, vantaggi: 0, vantaggiVinti: 0, persi: 0 }, sotto: { su: 0, recuperati: 0 }, servizio: [0, 0], risposta: [0, 0], star: [0, 0], coppie: {} };
+  for (const eventi of cronache) for (const g of calcola({ eventi }).storia) {
+    const k = g.chi === 0 ? 0 : 1;
+    r.game++;
+    if (g.campo.length === 2) {
+      const ids = [...g.campo].sort(), x = r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 };
+      k ? x.p++ : x.v++;
+    }
+    if (g.tb) continue;
+    r[g.serve === 0 ? 'servizio' : 'risposta'][k]++;
+    let a = 0, b = 0, avanti = false, sotto = false, pari = false, star = false;
+    for (const p of g.punti) {
+      if (p) b++; else a++;
+      avanti ||= a === 3 && b <= 1;
+      sotto ||= b === 3 && a <= 1;
+      pari ||= a >= 3 && a === b;
+      star ||= a === 4 && b === 4;
+    }
+    if (avanti) {
+      r.avanti.su++;
+      if (k) r.avanti.persi++;
+      if (pari) { r.avanti.vantaggi++; if (!k) r.avanti.vantaggiVinti++; } else if (!k) r.avanti.subito++;
+    }
+    if (sotto) { r.sotto.su++; if (!k) r.sotto.recuperati++; }
+    if (star) r.star[k]++;
+  }
+  return r;
 }
