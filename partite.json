@@ -100,7 +100,9 @@
       "avversario": "Branco di Luppoli",
       "luogo": "Beach Stadium Padel Club",
       "note": "",
-      "presenze": {}
+      "presenze": {
+        "p1": "si"
+      }
     },
     {
       "id": "g4",
