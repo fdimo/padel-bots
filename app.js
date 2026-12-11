@@ -51,41 +51,38 @@ function rigaGame(g) {
     ${tag ? `<p class="tags">${tag}</p>` : ''}<p class="soft">${h(chi)}</p><ol class="prog" aria-label="Punteggio dopo ogni punto">${prog}</ol></li>`;
 }
 
-// Numero intero sempre accanto alla percentuale: con pochi game le percentuali da sole ingannano.
-const su = ([v, p]) => v + p ? `${v} su ${v + p} (${Math.round(100 * v / (v + p))}%)` : '';
-const quota = ([v, p]) => v + p ? Math.round(100 * v / (v + p)) : 0;
+const quota = ([v, p]) => v + p ? Math.round(100 * v / (v + p)) : null;
 
-function riassunto(a) {
+// Resoconto a riquadri: la percentuale grande; con numeri = true (una sola partita) anche "7 su 9".
+// Nella stagione solo percentuali, perché i totali su tutte le partite dicono poco.
+function riassunto(a, numeri) {
   if (!a.game) return '';
-  const riga = (t, v) => v ? `<div><dt>${t}</dt><dd>${v}</dd></div>` : '';
-  const blocco = (t, righe, sopra = '') => righe.trim() || sopra ? `<section class="blocco"><h4>${t}</h4>${sopra}${righe.trim() ? `<dl class="analisi">${righe}</dl>` : ''}</section>` : '';
-  const S = a.situazione;
-  // Punti vinti a seconda del punteggio nel game: se da avanti si vince molto meno, il ritmo cala.
-  const barre = [['Avanti nel game', S.avanti], ['In parità', S.pari], ['Sotto nel game', S.sotto]].filter(([, c]) => c[0] + c[1])
-    .map(([t, c]) => `<div class="barra-riga"><span>${t}</span><span class="traccia"><i data-w="${quota(c)}"></i></span><b>${quota(c)}%</b><small>${c[0]} su ${c[0] + c[1]}</small></div>`).join('');
-  const av = a.avanti;
-  return `<p class="totale">Punti vinti: <b>${su(a.punti)}</b></p>`
-    + blocco('Avanti o sotto nel game', riga('Da 40-0 o 40-15 per noi', av.su ? `${av.su} game: chiusi subito ${su([av.subito, av.su - av.subito])}, arrivati ai vantaggi ${av.vantaggi} (vinti ${av.vantaggiVinti}), persi ${av.persi}` : '')
-      + riga('Da 0-40 o 15-40 per loro', a.sotto.su ? `${a.sotto.su} game: recuperati ${a.sotto.recuperati}` : '')
-      + riga('Primo punto del game', a.primo.vinto[0] + a.primo.vinto[1] + a.primo.perso[0] + a.primo.perso[1]
-        ? `se lo vinciamo, game vinti ${su(a.primo.vinto) || 'nessuno'}; se lo perdiamo, ${su(a.primo.perso) || 'nessuno'}` : ''),
-      barre ? `<p class="soft">Punti vinti a seconda del punteggio</p><div class="barre" role="group" aria-label="Punti vinti a seconda del punteggio">${barre}</div>` : '')
-    + blocco('Punti chiave', riga('30-30, 40-40 e palle break', su(a.chiave))
-      + riga('Star point', su(a.star)) + riga('Palle break sfruttate', su(a.pallaBreak)) + riga('Palle break salvate', su(a.pallaBreakContro)))
-    + blocco('Servizio e risposta', riga('Game tenuti al servizio', su(a.servizio)) + riga('Break fatti', su(a.risposta)));
+  const quanti = (c, extra = '') => numeri ? `<span class="t-dett">${c[0]} su ${c[0] + c[1]}${extra}</span>` : '';
+  const tessera = (t, c, extra) => quota(c) === null ? '' : `<div class="tessera"><span class="t-tit">${t}</span><b class="t-num">${quota(c)}%</b>${quanti(c, extra)}</div>`;
+  const barra = (t, c, dett) => quota(c) === null ? '' : `<div class="barra-riga"><span>${t}</span><span class="traccia"><i data-w="${quota(c)}"></i></span><b>${quota(c)}%</b>${numeri ? `<small>${dett || `${c[0]} su ${c[0] + c[1]}`}</small>` : ''}</div>`;
+  const gruppo = (t, ...parti) => parti.join('').trim() ? `<section class="blocco"><h4>${t}</h4>${parti.join('')}</section>` : '';
+  const tessere = (x, cls = '') => x ? `<div class="tessere${cls}">${x}</div>` : '';
+  const S = a.situazione, av = a.avanti;
+  const barre = barra('Avanti', S.avanti) + barra('In parità', S.pari) + barra('Sotto', S.sotto);
+  const cop = Object.values(a.coppie).sort((x, y) => (y.v + y.p) - (x.v + x.p))
+    .map(x => barra(h(x.ids.map(nome).join(' e ')), [x.v, x.p], `${x.v} game vinti, ${x.p} persi`)).join('');
+  return gruppo('In generale', tessere(tessera('Punti vinti', a.punti) + tessera('Game tenuti al servizio', a.servizio) + tessera('Break fatti', a.risposta), ' apre'))
+    + gruppo('Avanti o sotto nel game',
+      barre ? `<p class="nota">Punti vinti a seconda del punteggio del game</p><div class="barre">${barre}</div>` : '',
+      tessere(tessera('Da 40-0 o 40-15: chiusi senza vantaggi', av.su ? [av.subito, av.su - av.subito] : [0, 0], av.su ? `, persi ${av.persi}` : '')
+        + tessera('Da 0-40 o 15-40: recuperati', a.sotto.su ? [a.sotto.recuperati, a.sotto.su - a.sotto.recuperati] : [0, 0])
+        + tessera('Primo punto vinto: game vinti', a.primo.vinto) + tessera('Primo punto perso: game vinti', a.primo.perso)))
+    + gruppo('Punti chiave', tessere(tessera('30-30, 40-40 e palle break', a.chiave) + tessera('Star point', a.star)
+      + tessera('Palle break sfruttate', a.pallaBreak) + tessera('Palle break salvate', a.pallaBreakContro)))
+    + gruppo('Coppie in campo', cop ? `<p class="nota">Game vinti</p><div class="barre">${cop}</div>` : '');
 }
-
-const coppie = a => {
-  const l = Object.values(a.coppie).sort((x, y) => (y.v + y.p) - (x.v + x.p));
-  return l.length ? `<table class="tab-coppie"><thead><tr><th>In campo</th><th>Game vinti</th><th>Persi</th></tr></thead><tbody>${l.map(x => `<tr><td>${h(x.ids.map(nome).join(' e '))}</td><td>${x.v}</td><td>${x.p}</td></tr>`).join('')}</tbody></table>` : '';
-};
 
 function puntoPerPunto(r) {
   if (!r.cronaca) return '';
   const storia = calcola({ eventi: r.cronaca }).storia, a = L.analisi([r.cronaca]);
   const set = [1, 2, 3].map(k => storia.filter(g => g.set === k)).filter(l => l.length);
-  return `<details class="pp"><summary>Punto per punto</summary>${riassunto(a)}${coppie(a)}
-    ${set.map(l => `<h4>Set ${l[0].set}</h4><ol class="giochi">${l.map(rigaGame).join('')}</ol>`).join('')}</details>`;
+  return `<details class="pp"><summary>Resoconto della partita</summary>${riassunto(a, true)}</details>
+    <details class="pp"><summary>Punto per punto</summary>${set.map(l => `<h4>Set ${l[0].set}</h4><ol class="giochi">${l.map(rigaGame).join('')}</ol>`).join('')}</details>`;
 }
 
 function riepilogo(p) {
@@ -163,9 +160,10 @@ function rigaPartita(p) {
     <div><h3>${h(p.avversario)}</h3><p class="soft">${p.giornata ? `${h(p.giornata)}ª giornata, ${dove(p).toLowerCase()}` : dove(p)}${!fatta && p.ora ? `, ore ${h(p.ora)}` : ''}${p.luogo ? `, ${h(p.luogo)}` : ''}</p>${manca ? `<p><b>${manca}</b></p>` : ''}</div>
     <div class="ris cond">${ris}</div>
     <div class="sotto">
-      ${fatta ? `${parziali(p.risultato)}${puntoPerPunto(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
+      ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
       ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
-      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div></article>`;
+      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div>
+    ${fatta && p.risultato.cronaca ? `<div class="dett-partita">${puntoPerPunto(p.risultato)}</div>` : ''}</article>`;
 }
 
 // Il calendario è lungo: le prossime quattro sono in vista, le altre si aprono con un tocco.
@@ -200,7 +198,7 @@ function disegnaStat() {
     <div class="giocatori"><h3>Presenze</h3><table><tbody>
       ${righe.map(([n, x]) => `<tr><td>${h(n)}</td><td>${x} su ${s.giocate}</td></tr>`).join('')}</tbody></table></div>
     <div class="giocatori"><h3>Come chiudiamo i game</h3>${cronache.length
-      ? `<p class="soft">${cronache.length === 1 ? 'Dalla partita segnata' : `Dalle ${cronache.length} partite segnate`} con il contapunti.</p>${riassunto(a)}${coppie(a)}`
+      ? `<p class="soft">${cronache.length === 1 ? 'Dalla partita segnata' : `Dalle ${cronache.length} partite segnate`} con il contapunti, in percentuale.</p>${riassunto(a, false)}`
       : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
 }
 

@@ -76,6 +76,7 @@ button.link:hover,.btn.link:hover{background:none;text-decoration-thickness:2px}
 .e{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 15px/1 "Sofia Sans",system-ui,sans-serif;border:2px solid var(--azione);color:var(--azione)}
 .e.V{background:var(--azione);color:var(--su-azione)}
 .sotto{grid-column:2/-1}
+.dett-partita{grid-column:2/-1;margin-top:8px}
 .set-riga{font-weight:700;font-variant-numeric:tabular-nums;white-space:pre-wrap;margin-top:6px}
 .altre>summary{border-top:1px solid var(--riga);color:var(--azione)}
 .numeri{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:18px 0}
@@ -119,6 +120,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 @media(max-width:600px){
 .numeri{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .partita{grid-template-columns:52px minmax(0,1fr) auto;column-gap:12px}
+.dett-partita{grid-column:1/-1}
 .ris{font-size:28px;gap:8px}
 }
 
@@ -237,20 +239,17 @@ footer.band{display:grid}
 .parz{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,84px));gap:8px}
 .parz li{border:1.5px solid var(--azione);border-radius:8px;padding:5px 4px 6px;text-align:center;color:var(--azione)}
 .parz li.v{background:var(--azione);color:var(--su-azione)}
-.parz small{display:block;font-size:13px;line-height:1.2}
+.parz small{display:block;font-size:14px;line-height:1.2}
 .parz b{font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}
 .riga-pres{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .riga-pres span{white-space:nowrap;font-weight:700}
 .blu .oggi{background:#fff;color:var(--ink);border-radius:10px;padding:12px 14px;margin-bottom:16px}
 .blu .oggi a{color:var(--azione);font-weight:600}
-.pp{margin:6px 0 10px}
+.pp{margin:0}
+.pp>summary{display:flex;align-items:center;min-height:48px;border-top:1px solid var(--riga)}
+.pp[open]{padding-bottom:16px}
 .pp>summary{color:var(--azione)}
 .pp h4{font:800 18px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:16px 0 6px}
-.analisi{margin:4px 0 12px;display:grid;gap:8px}
-.analisi div{border-left:3px solid var(--azione);padding-left:10px}
-.analisi dt{font-weight:700}
-.analisi dd{margin:0}
-.tab-coppie{margin-bottom:8px}
 .giochi{list-style:none;margin:0;padding:0}
 .giochi>li{border-top:1px solid var(--riga);padding:8px 0}
 .gtesta{display:flex;justify-content:space-between;gap:12px}
@@ -260,15 +259,30 @@ footer.band{display:grid}
 .prog{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px}
 .prog li{font-size:14px;line-height:1;padding:6px 7px;border-radius:6px;border:1.5px solid var(--riga);color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .prog li.n{background:var(--azione);border-color:var(--azione);color:var(--su-azione)}
-.totale{margin:6px 0 4px;font-size:17px}
-.blocco{margin-top:14px}
-.blocco h4{font:800 18px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:0 0 8px}
-.barre{display:grid;gap:8px;margin:4px 0 12px}
-.barra-riga{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 3em;column-gap:10px;align-items:center}
-.barra-riga small{grid-column:2/-1;color:var(--soft);font-size:13px;line-height:1.2}
-.barra-riga b{text-align:right;font-variant-numeric:tabular-nums}
+/* Resoconto: un riquadro per dato, la percentuale grande, titoli corti; distanze a multipli di 8 */
+.blocco{margin-top:24px}
+.blocco h4{font:800 20px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:0 0 12px}
+.nota{color:var(--soft);font-size:15px;margin:0 0 8px}
+.tessere{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+.tessere:first-child{margin-top:0}
+.tessera{display:grid;grid-template-rows:1fr auto auto;gap:4px;min-height:104px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--riga)}
+.tessera:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
+.tessere.apre .tessera:first-child{grid-column:1/-1;min-height:0}
+.tessere.apre .tessera:last-child{grid-column:auto;min-height:104px}
+.pp .tessera{background:var(--tinta);border-color:transparent}
+.t-tit{font-size:15px;line-height:1.3;color:var(--soft)}
+.t-num{font:800 34px/1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.t-dett{font-size:14px;line-height:1.3;color:var(--soft)}
+.barre{display:grid;gap:12px}
+.barra-riga{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em;column-gap:12px;row-gap:2px;align-items:center}
+.barra-riga small{grid-column:2/-1;color:var(--soft);font-size:14px;line-height:1.3}
+.barra-riga b{text-align:right;font-variant-numeric:tabular-nums;font-size:17px}
 .traccia{height:12px;background:var(--riga);border-radius:6px;overflow:hidden}
 .traccia i{display:block;height:100%;width:0;background:var(--azione);border-radius:6px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
-.tag{font-size:13px;font-weight:700;line-height:1;padding:5px 8px;border-radius:20px;background:color-mix(in srgb,var(--azione) 14%,var(--bg));color:var(--azione)}
+.tag{font-size:14px;font-weight:700;line-height:1;padding:5px 8px;border-radius:20px;background:color-mix(in srgb,var(--azione) 14%,var(--bg));color:var(--azione)}
 .tag.male{background:color-mix(in srgb,var(--errore) 12%,var(--bg));color:var(--errore)}
+.pp>summary{list-style:none;gap:12px;padding-right:4px}
+.pp>summary::-webkit-details-marker{display:none}
+.pp>summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg);transition:transform .15s}
+.pp[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
