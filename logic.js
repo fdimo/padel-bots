@@ -92,33 +92,80 @@ export function ics(p, squadra) {
     `SUMMARY:${e('Padel: ' + titolo)}`, `LOCATION:${e(p.luogo || '')}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
 
-// Come chiudiamo i game, dalle partite segnate con il contapunti (tie-break esclusi).
+// Lettura di un game punto per punto: prima di ogni punto si guarda il punteggio (a = noi, b = loro).
+// Nel game normale chi è a 40 o in vantaggio, o tutti e due allo star point, ha la palla game.
+export function leggiGame(g) {
+  const r = { punti: [], avanti: false, sotto: false, pari: false, star: false, primo: g.punti[0] };
+  let a = 0, b = 0;
+  for (const p of g.punti) {
+    const noiGame = !g.tb && ((a >= 3 && a > b) || (a === 4 && b === 4));
+    const loroGame = !g.tb && ((b >= 3 && b > a) || (a === 4 && b === 4));
+    r.punti.push({
+      vinto: p === 0,
+      situazione: a > b ? 'avanti' : a < b ? 'sotto' : 'pari',
+      // Palla break: palla game di chi risponde.
+      pallaBreak: g.serve === 1 ? noiGame : false,
+      pallaBreakContro: g.serve === 0 ? loroGame : false,
+      chiave: !g.tb && ((a === 2 && b === 2) || (a >= 3 && a === b) || (g.serve === 1 ? noiGame : loroGame)),
+    });
+    if (p) b++; else a++;
+    if (!g.tb) {
+      r.avanti ||= a === 3 && b <= 1;
+      r.sotto ||= b === 3 && a <= 1;
+      r.pari ||= a >= 3 && a === b;
+      r.star ||= a === 4 && b === 4;
+    }
+    // Il vantaggio più ampio avuto nel game, per le etichette.
+    if (!g.tb && a === 3 && b <= 1 && !r.da) r.da = `40-${['0', '15'][b]}`;
+    if (!g.tb && b === 3 && a <= 1 && !r.daLoro) r.daLoro = `${['0', '15'][a]}-40`;
+  }
+  return r;
+}
+
+// Etichette per trovare a colpo d'occhio i game da guardare.
+export function etichette(g) {
+  const x = leggiGame(g), noi = g.chi === 0, l = [];
+  if (g.tb) return l;
+  if (x.da && !noi) l.push(`Perso da ${x.da}`);
+  if (x.daLoro && noi) l.push(`Recuperato da ${x.daLoro}`);
+  if (x.star) l.push(noi ? 'Star point vinto' : 'Star point perso');
+  if (g.serve === 1 && noi) l.push('Break');
+  if (g.serve === 0 && !noi) l.push('Break subito');
+  return l;
+}
+
+// Come chiudiamo i game, dalle partite segnate con il contapunti.
+// Ogni conteggio è [vinti, persi]; i tie-break contano solo nei punti totali e nelle coppie.
 export function analisi(cronache) {
-  const r = { game: 0, avanti: { su: 0, subito: 0, vantaggi: 0, vantaggiVinti: 0, persi: 0 }, sotto: { su: 0, recuperati: 0 }, servizio: [0, 0], risposta: [0, 0], star: [0, 0], coppie: {} };
+  const vp = () => [0, 0];
+  const r = { game: 0, punti: vp(), situazione: { avanti: vp(), pari: vp(), sotto: vp() }, chiave: vp(), pallaBreak: vp(), pallaBreakContro: vp(),
+    primo: { vinto: vp(), perso: vp() }, avanti: { su: 0, subito: 0, vantaggi: 0, vantaggiVinti: 0, persi: 0 }, sotto: { su: 0, recuperati: 0 },
+    servizio: vp(), risposta: vp(), star: vp(), coppie: {} };
+  const conta = (c, vinto) => { c[vinto ? 0 : 1]++; };
   for (const eventi of cronache) for (const g of calcola({ eventi }).storia) {
-    const k = g.chi === 0 ? 0 : 1;
+    const noi = g.chi === 0, x = leggiGame(g);
     r.game++;
     if (g.campo.length === 2) {
-      const ids = [...g.campo].sort(), x = r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 };
-      k ? x.p++ : x.v++;
+      const ids = [...g.campo].sort(), c = r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 };
+      noi ? c.v++ : c.p++;
     }
+    for (const p of x.punti) conta(r.punti, p.vinto);
     if (g.tb) continue;
-    r[g.serve === 0 ? 'servizio' : 'risposta'][k]++;
-    let a = 0, b = 0, avanti = false, sotto = false, pari = false, star = false;
-    for (const p of g.punti) {
-      if (p) b++; else a++;
-      avanti ||= a === 3 && b <= 1;
-      sotto ||= b === 3 && a <= 1;
-      pari ||= a >= 3 && a === b;
-      star ||= a === 4 && b === 4;
+    for (const p of x.punti) {
+      conta(r.situazione[p.situazione], p.vinto);
+      if (p.chiave) conta(r.chiave, p.vinto);
+      if (p.pallaBreak) conta(r.pallaBreak, p.vinto);
+      if (p.pallaBreakContro) conta(r.pallaBreakContro, p.vinto);
     }
-    if (avanti) {
+    conta(r.primo[x.primo === 0 ? 'vinto' : 'perso'], noi);
+    conta(r[g.serve === 0 ? 'servizio' : 'risposta'], noi);
+    if (x.avanti) {
       r.avanti.su++;
-      if (k) r.avanti.persi++;
-      if (pari) { r.avanti.vantaggi++; if (!k) r.avanti.vantaggiVinti++; } else if (!k) r.avanti.subito++;
+      if (!noi) r.avanti.persi++;
+      if (x.pari) { r.avanti.vantaggi++; if (noi) r.avanti.vantaggiVinti++; } else if (noi) r.avanti.subito++;
     }
-    if (sotto) { r.sotto.su++; if (!k) r.sotto.recuperati++; }
-    if (star) r.star[k]++;
+    if (x.sotto) { r.sotto.su++; if (noi) r.sotto.recuperati++; }
+    if (x.star) conta(r.star, noi);
   }
   return r;
 }

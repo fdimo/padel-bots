@@ -46,20 +46,33 @@ function rigaGame(g) {
     return `<li class="${p ? '' : 'n'}">${fine ? 'Game' : testoPunti(a, b, g.tb).join('-')}</li>`;
   }).join('');
   const chi = [g.serve ? 'servono loro' : 'serviamo noi', ...(g.campo.length ? [g.campo.map(nome).join(' e ')] : [])].join(', ');
+  const tag = L.etichette(g).map(x => `<span class="tag${/^(Perso|Break subito|Star point perso)/.test(x) ? ' male' : ''}">${x}</span>`).join('');
   return `<li class="${g.chi ? '' : 'vinto'}"><div class="gtesta"><b>${g.tb ? 'Tie-break' : `Game ${g.n}`}</b><span class="cond">${g.dopo.join('-')}</span></div>
-    <p class="soft">${h(chi)}</p><ol class="prog" aria-label="Punteggio dopo ogni punto">${prog}</ol></li>`;
+    ${tag ? `<p class="tags">${tag}</p>` : ''}<p class="soft">${h(chi)}</p><ol class="prog" aria-label="Punteggio dopo ogni punto">${prog}</ol></li>`;
 }
 
+// Numero intero sempre accanto alla percentuale: con pochi game le percentuali da sole ingannano.
+const su = ([v, p]) => v + p ? `${v} su ${v + p} (${Math.round(100 * v / (v + p))}%)` : '';
+const quota = ([v, p]) => v + p ? Math.round(100 * v / (v + p)) : 0;
+
 function riassunto(a) {
-  const pct = (n, d) => d ? ` (${Math.round(100 * n / d)}%)` : '';
-  const righe = [];
-  if (a.avanti.su) righe.push(['Da 40-0 o 40-15 per noi', `${a.avanti.su} game: chiusi subito ${a.avanti.subito}${pct(a.avanti.subito, a.avanti.su)}, arrivati ai vantaggi ${a.avanti.vantaggi} (vinti ${a.avanti.vantaggiVinti}), persi ${a.avanti.persi}`]);
-  if (a.sotto.su) righe.push(['Da 0-40 o 15-40 per loro', `${a.sotto.su} game: recuperati ${a.sotto.recuperati}`]);
-  const sv = a.servizio[0] + a.servizio[1], rs = a.risposta[0] + a.risposta[1];
-  if (sv) righe.push(['Al servizio', `tenuti ${a.servizio[0]} su ${sv}${pct(a.servizio[0], sv)}`]);
-  if (rs) righe.push(['In risposta', `break fatti ${a.risposta[0]} su ${rs}${pct(a.risposta[0], rs)}`]);
-  if (a.star[0] + a.star[1]) righe.push(['Star point', `vinti ${a.star[0]} su ${a.star[0] + a.star[1]}`]);
-  return righe.length ? `<dl class="analisi">${righe.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+  if (!a.game) return '';
+  const riga = (t, v) => v ? `<div><dt>${t}</dt><dd>${v}</dd></div>` : '';
+  const blocco = (t, righe, sopra = '') => righe.trim() || sopra ? `<section class="blocco"><h4>${t}</h4>${sopra}${righe.trim() ? `<dl class="analisi">${righe}</dl>` : ''}</section>` : '';
+  const S = a.situazione;
+  // Punti vinti a seconda del punteggio nel game: se da avanti si vince molto meno, il ritmo cala.
+  const barre = [['Avanti nel game', S.avanti], ['In parità', S.pari], ['Sotto nel game', S.sotto]].filter(([, c]) => c[0] + c[1])
+    .map(([t, c]) => `<div class="barra-riga"><span>${t}</span><span class="traccia"><i data-w="${quota(c)}"></i></span><b>${quota(c)}%</b><small>${c[0]} su ${c[0] + c[1]}</small></div>`).join('');
+  const av = a.avanti;
+  return `<p class="totale">Punti vinti: <b>${su(a.punti)}</b></p>`
+    + blocco('Avanti o sotto nel game', riga('Da 40-0 o 40-15 per noi', av.su ? `${av.su} game: chiusi subito ${su([av.subito, av.su - av.subito])}, arrivati ai vantaggi ${av.vantaggi} (vinti ${av.vantaggiVinti}), persi ${av.persi}` : '')
+      + riga('Da 0-40 o 15-40 per loro', a.sotto.su ? `${a.sotto.su} game: recuperati ${a.sotto.recuperati}` : '')
+      + riga('Primo punto del game', a.primo.vinto[0] + a.primo.vinto[1] + a.primo.perso[0] + a.primo.perso[1]
+        ? `se lo vinciamo, game vinti ${su(a.primo.vinto) || 'nessuno'}; se lo perdiamo, ${su(a.primo.perso) || 'nessuno'}` : ''),
+      barre ? `<p class="soft">Punti vinti a seconda del punteggio</p><div class="barre" role="group" aria-label="Punti vinti a seconda del punteggio">${barre}</div>` : '')
+    + blocco('Punti chiave', riga('30-30, 40-40 e palle break', su(a.chiave))
+      + riga('Star point', su(a.star)) + riga('Palle break sfruttate', su(a.pallaBreak)) + riga('Palle break salvate', su(a.pallaBreakContro)))
+    + blocco('Servizio e risposta', riga('Game tenuti al servizio', su(a.servizio)) + riga('Break fatti', su(a.risposta)));
 }
 
 const coppie = a => {
@@ -167,6 +180,7 @@ function disegnaPartite() {
     + gruppo('Rinviate', di('rinviata')) + gruppo('Giocate', di('giocata').reverse())
     || '<p class="soft">Qui non c’è ancora nessuna partita.</p>';
   document.querySelectorAll('[data-filtro]').forEach(b => b.setAttribute('aria-pressed', b.dataset.filtro === filtro));
+  larghezze();
 }
 
 function disegnaStat() {
@@ -190,6 +204,9 @@ function disegnaStat() {
       : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
 }
 
+// Le barre prendono la larghezza da qui: la pagina non accetta stili scritti nell'HTML.
+const larghezze = () => document.querySelectorAll('[data-w]').forEach(e => { e.style.width = `${e.dataset.w}%`; });
+
 function disegna() {
   if (!dati) return;
   const m = store.puoScrivere();
@@ -200,6 +217,7 @@ function disegna() {
   disegnaProssima();
   disegnaPartite();
   disegnaStat();
+  larghezze();
 }
 
 // I salvataggi vanno in fila, uno alla volta.

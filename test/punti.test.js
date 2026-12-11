@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcola } from '../punti.js';
-import { analisi } from '../logic.js';
+import { analisi, etichette } from '../logic.js';
 
 const punti = t => [...t].map(Number);
 const game = (chi, n = 1) => Array(4 * n).fill(chi);
@@ -77,4 +77,26 @@ test('analisi: chiusura dei game, servizio e coppie', () => {
   assert.deepEqual(a.sotto, { su: 1, recuperati: 0 });
   assert.deepEqual([a.servizio, a.risposta], [[2, 0], [0, 2]]);
   assert.deepEqual(a.coppie['a|b'], { ids: ['a', 'b'], v: 2, p: 2 });
+});
+
+test('palle break, punti per situazione, primo punto e punti chiave', () => {
+  const a = analisi([[{ s: 1, c: ['a', 'b'] },
+    ...punti('100010'),    // servono loro: 0-15 15-15 30-15 40-15, palla break persa (40-30), seconda sfruttata
+    ...punti('00111000'),  // serviamo noi: 15-0 30-0 30-15 30-30 30-40, palla break salvata, 40-40, AD, game
+  ]]);
+  assert.equal(a.game, 2);
+  assert.deepEqual(a.punti, [9, 5]);
+  assert.deepEqual(a.situazione, { avanti: [4, 3], pari: [3, 2], sotto: [2, 0] });
+  assert.deepEqual([a.chiave, a.pallaBreak, a.pallaBreakContro], [[3, 2], [1, 1], [1, 0]]);
+  assert.deepEqual(a.primo, { vinto: [1, 0], perso: [1, 0] });
+  assert.deepEqual([a.servizio, a.risposta], [[1, 0], [1, 0]]);
+  assert.deepEqual(a.avanti, { su: 1, subito: 1, vantaggi: 0, vantaggiVinti: 0, persi: 0 });
+});
+test('etichette dei game', () => {
+  const g = (serve, t) => ({ serve, punti: punti(t), chi: Number(t.at(-1)), tb: false });
+  assert.deepEqual(etichette(g(0, '00011111')), ['Perso da 40-0', 'Break subito']);
+  assert.deepEqual(etichette(g(1, '11100000')), ['Recuperato da 0-40', 'Break']);
+  assert.deepEqual(etichette(g(0, '000111100')), ['Star point vinto']);
+  assert.deepEqual(etichette(g(1, '0010')), ['Break']);
+  assert.deepEqual(etichette(g(0, '0010')), []);
 });

@@ -260,3 +260,15 @@ footer.band{display:grid}
 .prog{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px}
 .prog li{font-size:14px;line-height:1;padding:6px 7px;border-radius:6px;border:1.5px solid var(--riga);color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .prog li.n{background:var(--azione);border-color:var(--azione);color:var(--su-azione)}
+.totale{margin:6px 0 4px;font-size:17px}
+.blocco{margin-top:14px}
+.blocco h4{font:800 18px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:0 0 8px}
+.barre{display:grid;gap:8px;margin:4px 0 12px}
+.barra-riga{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 3em;column-gap:10px;align-items:center}
+.barra-riga small{grid-column:2/-1;color:var(--soft);font-size:13px;line-height:1.2}
+.barra-riga b{text-align:right;font-variant-numeric:tabular-nums}
+.traccia{height:12px;background:var(--riga);border-radius:6px;overflow:hidden}
+.traccia i{display:block;height:100%;width:0;background:var(--azione);border-radius:6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
+.tag{font-size:13px;font-weight:700;line-height:1;padding:5px 8px;border-radius:20px;background:color-mix(in srgb,var(--azione) 14%,var(--bg));color:var(--azione)}
+.tag.male{background:color-mix(in srgb,var(--errore) 12%,var(--bg));color:var(--errore)}
