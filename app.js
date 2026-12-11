@@ -156,8 +156,10 @@ function rigaPartita(p) {
   const modifica = m ? `<button type="button" class="link" data-az="modifica" data-id="${h(p.id)}">${s === 'senza-risultato' ? 'Inserisci il risultato' : 'Modifica'}</button>` : '';
   const condividi = fatta ? `<a class="btn link" href="${h(wa(riepilogo(p)))}" target="_blank" rel="noopener">Condividi su WhatsApp</a>` : '';
   return `<article class="partita">
-    <div class="giorno"><b class="cond">${fmt(p, { day: 'numeric' })}</b>${fmt(p, { month: 'short' })} ${fmt(p, { year: 'numeric' })}</div>
-    <div><h3>${h(p.avversario)}</h3><p class="soft">${p.giornata ? `${h(p.giornata)}ª giornata, ${dove(p).toLowerCase()}` : dove(p)}${!fatta && p.ora ? `, ore ${h(p.ora)}` : ''}${p.luogo ? `, ${h(p.luogo)}` : ''}</p>${manca ? `<p><b>${manca}</b></p>` : ''}</div>
+    <div class="giorno"><b class="cond">${fmt(p, { day: 'numeric' })}</b>${fmt(p, { month: 'short' })}<br>${fmt(p, { weekday: 'short' })}</div>
+    <div><h3>${h(p.avversario)}</h3>
+      <p class="meta"><span class="chip ${p.casa ? 'casa' : 'fuori'}">${p.casa ? 'In casa' : 'Fuori'}</span>${!fatta && p.ora ? `<b>ore ${h(p.ora)}</b>` : ''}${p.giornata ? `<span>${h(p.giornata)}ª giornata</span>` : ''}</p>
+      ${p.luogo ? `<p class="soft luogo">${h(p.luogo)}</p>` : ''}${manca ? `<p><b>${manca}</b></p>` : ''}</div>
     <div class="ris cond">${ris}</div>
     <div class="sotto">
       ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
@@ -185,18 +187,20 @@ function disegnaStat() {
   const s = L.statistiche(dati.partite);
   if (!s.giocate) { $('#stat').innerHTML = '<p class="soft">Le statistiche compaiono dopo la prima partita giocata.</p>'; return; }
   const ultime = dati.partite.filter(L.giocata).sort(L.perData).slice(-5);
-  const numero = (b, t) => `<div><b class="cond">${b}</b>${t}</div>`;
+  const tile = (t, b, d) => `<div class="tessera"><span class="t-tit">${t}</span><b class="t-num">${b}</b>${d ? `<span class="t-dett">${d}</span>` : ''}</div>`;
+  const vp = ([v, p]) => `${v} ${v === 1 ? 'vinta' : 'vinte'}, ${p} ${p === 1 ? 'persa' : 'perse'}`;
   const diff = s.game[0] - s.game[1];
   const righe = dati.giocatori.map(g => [g.nome, s.giocatori[g.id] || 0]).sort((a, b) => b[1] - a[1]);
   const cronache = dati.partite.filter(p => p.risultato?.cronaca).map(p => p.risultato.cronaca), a = L.analisi(cronache);
-  $('#stat').innerHTML = `<div class="numeri">
-      ${numero(s.set[0], `${s.set[0] === 1 ? 'punto' : 'punti'} su ${s.giocate * 3} disponibili`)}
-      ${numero(s.totale.join('-'), 'partite vinte e perse')}
-      ${numero(s.game.join('-'), `game, differenza ${diff > 0 ? '+' : ''}${diff}`)}
-      <div><div class="serie">${ultime.map(p => `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]} contro ${h(p.avversario)}" title="${h(p.avversario)} ${L.punteggio(p).join('-')}">${L.esito(p)}</span>`).join('')}</div>ultimi risultati</div></div>
-    <p>In casa: <b>${s.casa.join('-')}</b>. Fuori casa: <b>${s.fuori.join('-')}</b>. Ogni set vinto vale un punto in classifica.</p>
-    <div class="giocatori"><h3>Presenze</h3><table><tbody>
-      ${righe.map(([n, x]) => `<tr><td>${h(n)}</td><td>${x} su ${s.giocate}</td></tr>`).join('')}</tbody></table></div>
+  $('#stat').innerHTML = `<div class="tessere numeri">
+      ${tile('Punti in classifica', s.set[0], `su ${s.giocate * 3}, uno per set vinto`)}
+      ${tile('Partite', s.totale.join('-'), vp(s.totale))}
+      ${tile('Game', s.game.join('-'), `differenza ${diff > 0 ? '+' : ''}${diff}`)}
+      <div class="tessera"><span class="t-tit">Ultimi risultati</span><div class="serie">${ultime.map(p => `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]} contro ${h(p.avversario)}" title="${h(p.avversario)} ${L.punteggio(p).join('-')}">${L.esito(p)}</span>`).join('')}</div></div>
+      ${tile('In casa', s.casa.join('-'), vp(s.casa))}
+      ${tile('Fuori casa', s.fuori.join('-'), vp(s.fuori))}</div>
+    <div class="giocatori"><h3>Presenze</h3><p class="nota">Partite giocate</p><div class="barre">
+      ${righe.map(([n, x]) => `<div class="barra-riga larga"><span>${h(n)}</span><span class="traccia"><i data-w="${Math.round(100 * x / s.giocate)}"></i></span><b>${x} su ${s.giocate}</b></div>`).join('')}</div></div>
     <div class="giocatori"><h3>Come chiudiamo i game</h3>${cronache.length
       ? `<p class="soft">${cronache.length === 1 ? 'Dalla partita segnata' : `Dalle ${cronache.length} partite segnate`} con il contapunti, in percentuale.</p>${riassunto(a, false)}`
       : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
@@ -287,7 +291,9 @@ function formPartita(p) {
   const f = apri(p ? 'Modifica partita' : 'Nuova partita', `
     <label>Avversario<input name="avversario" value="${h(p?.avversario)}" maxlength="60" autocomplete="off"></label>
     <div class="f3"><label>Giornata<input name="giornata" inputmode="numeric" maxlength="2" value="${h(p ? p.giornata : Math.max(0, ...dati.partite.map(x => x.giornata || 0)) + 1)}"></label><label>Data<input type="date" name="data" value="${h(p?.data)}"></label><label>Ora<input type="time" name="ora" value="${h(p?.ora)}"></label></div>
-    <label>Dove si gioca<select name="casa"><option value="1">In casa</option><option value="" ${p && !p.casa ? 'selected' : ''}>Fuori casa</option></select></label>
+    <fieldset class="seg"><legend>Dove si gioca</legend>
+      <label><input type="radio" name="casa" value="1" ${p && !p.casa ? '' : 'checked'}><span>In casa</span></label>
+      <label><input type="radio" name="casa" value="" ${p && !p.casa ? 'checked' : ''}><span>Fuori casa</span></label></fieldset>
     <label>Circolo o indirizzo<input name="luogo" value="${h(p?.luogo)}" maxlength="120" list="luoghi"></label>
     <datalist id="luoghi">${luoghi.map(l => `<option value="${h(l)}">`).join('')}</datalist>
     <label>Note (le vedono tutti)<textarea name="note" rows="2" maxlength="300">${h(p?.note)}</textarea></label>

@@ -79,8 +79,7 @@ button.link:hover,.btn.link:hover{background:none;text-decoration-thickness:2px}
 .dett-partita{grid-column:2/-1;margin-top:8px}
 .set-riga{font-weight:700;font-variant-numeric:tabular-nums;white-space:pre-wrap;margin-top:6px}
 .altre>summary{border-top:1px solid var(--riga);color:var(--azione)}
-.numeri{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:18px 0}
-.numeri b{display:block;font-size:42px}
+.altre[open]>summary{border-bottom:1px solid var(--riga)}
 .serie{display:flex;gap:5px;min-height:44px;align-items:center}
 .giocatori{margin-top:28px}
 table{width:100%;border-collapse:collapse;margin-top:8px}
@@ -97,7 +96,8 @@ label,.campo-f{display:grid;gap:4px;font-weight:600}
 input,select,textarea{font:400 16px/1.3 "Sofia Sans",system-ui,sans-serif;width:100%;min-height:44px;padding:9px 10px;border:1.5px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink)}
 fieldset{border:1px solid var(--riga);border-radius:8px;padding:12px;margin:0;display:grid;gap:12px}
 legend{font-weight:700;padding:0 6px}
-summary{font-weight:700;min-height:44px;padding-block:10px;cursor:pointer}
+summary{font-weight:700;min-height:48px;padding-block:10px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding-right:4px}
+summary::-webkit-details-marker{display:none}
 details>.dett{margin-bottom:14px}
 details>p{margin-top:10px}
 .f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -116,9 +116,10 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .prox{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
 .prox .titolo{grid-column:1/-1}
 .partita{grid-template-columns:84px minmax(0,1fr) auto}
+.numeri.tessere{grid-template-columns:repeat(3,minmax(0,1fr))}
+.barre{max-width:640px}
 }
 @media(max-width:600px){
-.numeri{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .partita{grid-template-columns:52px minmax(0,1fr) auto;column-gap:12px}
 .dett-partita{grid-column:1/-1}
 .ris{font-size:28px;gap:8px}
@@ -168,7 +169,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .l-msg{top:auto;bottom:8px;transform:translateX(-50%)}
 }
 html:has(#live[open]){overflow:hidden}
-@media(orientation:portrait){#live .l-campo button+button{padding-top:30px}}
+@media(orientation:portrait){#live .l-campo button+button{padding-top:30px}#live .l-campo button:first-child{padding-bottom:30px}}
 
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button,a,summary,label{touch-action:manipulation}
@@ -190,7 +191,9 @@ body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
 .barra{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--riga);padding-bottom:env(safe-area-inset-bottom);z-index:5}
 .barra a{display:grid;justify-items:center;align-content:center;gap:2px;height:61px;color:var(--soft);text-decoration:none;font-size:14px;line-height:1.2;font-weight:600}
 .barra svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.barra [aria-current]{color:var(--azione);font-weight:700;box-shadow:inset 0 3px var(--azione)}
+.barra svg{box-sizing:content-box;padding:3px 18px;border-radius:16px;transition:background-color .15s}
+.barra [aria-current]{color:var(--azione);font-weight:700}
+.barra [aria-current] svg{background:var(--tinta)}
 [data-vista=prossima] :is(.v-partite,.v-squadra),[data-vista=partite] :is(#prossima,.v-squadra),[data-vista=squadra] :is(#prossima,.v-partite){display:none}
 [data-vista=prossima] .blu{min-height:calc(100dvh - 62px - env(safe-area-inset-bottom))}
 .blu{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:16px}
@@ -282,7 +285,28 @@ footer.band{display:grid}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
 .tag{font-size:14px;font-weight:700;line-height:1;padding:5px 8px;border-radius:20px;background:color-mix(in srgb,var(--azione) 14%,var(--bg));color:var(--azione)}
 .tag.male{background:color-mix(in srgb,var(--errore) 12%,var(--bg));color:var(--errore)}
-.pp>summary{list-style:none;gap:12px;padding-right:4px}
-.pp>summary::-webkit-details-marker{display:none}
-.pp>summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg);transition:transform .15s}
-.pp[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg);transition:transform .15s}
+details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+
+/* Righe delle partite: casa o fuori a colpo d'occhio, orario in evidenza, circolo sotto */
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 0;color:var(--soft)}
+.meta b{color:var(--ink)}
+.chip{font-size:14px;font-weight:700;line-height:1;padding:5px 10px;border-radius:20px}
+.chip.casa{background:var(--azione);color:var(--su-azione)}
+.chip.fuori{box-shadow:inset 0 0 0 1.5px var(--azione);color:var(--azione)}
+.luogo{margin-top:4px}
+.giorno{text-transform:capitalize}
+/* Squadra: stessi riquadri del resoconto */
+.numeri.tessere{margin:16px 0 0}
+.numeri .serie{align-self:end}
+.barra-riga.larga{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto}
+/* Scelta in casa / fuori a due tasti */
+.seg{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr}
+.seg legend{grid-column:1/-1;padding:0;margin-bottom:4px;font-weight:600}
+.seg label{position:relative;display:block}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;min-height:0}
+.seg span{display:grid;place-items:center;min-height:44px;border:1.5px solid var(--azione);color:var(--azione);font-weight:700}
+.seg label:first-of-type span{border-radius:8px 0 0 8px}
+.seg label:last-of-type span{border-radius:0 8px 8px 0;border-left:0}
+.seg input:checked+span{background:var(--azione);color:var(--su-azione)}
+.seg input:focus-visible+span{outline:3px solid var(--palla);outline-offset:2px}
