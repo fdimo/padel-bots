@@ -133,19 +133,25 @@ function disegnaProssima() {
   const subito = L.giorniMancanti(p) <= 0 || !!leggiLive(), vivo = `<div class="vivo">${tastoLive(p)}</div>`;
   const daFare = m && dati.partite.filter(x => L.stato(x) === 'senza-risultato').sort(L.perData).pop();
   const oggi = dati.partite.find(x => L.giocata(x) && L.giorniMancanti(x) === 0);
+  const ultima = dati.partite.filter(L.giocata).sort(L.perData).pop();
   $('#prossima').innerHTML = `${daFare ? `<button type="button" class="manca" data-az="modifica" data-id="${h(daFare.id)}">Manca il risultato contro ${h(daFare.avversario)}: inseriscilo</button>` : ''}${oggi ? `<div class="oggi"><p><b>Oggi contro ${h(oggi.avversario)}: ${ESITO[L.esito(oggi)].toLowerCase()} ${L.punteggio(oggi).join('-')}</b></p>${parziali(oggi.risultato)}<a href="#vista-partite">Vedi il dettaglio</a></div>` : ''}<div class="prox">
-    <div class="titolo"><h2>${p.casa ? 'In casa contro' : 'Fuori casa contro'} ${h(p.avversario)}</h2>
-      <p>${h(quando(p))}${p.luogo ? `, ${h(p.luogo)}` : ''}${p.giornata ? ` (${h(p.giornata)}ª giornata)` : ''}</p></div>
+    <div class="titolo">
+      <p class="meta"><span class="chip ${p.casa ? 'casa' : 'fuori'}">${p.casa ? 'In casa' : 'Fuori casa'}</span>${p.giornata ? `<span>${h(p.giornata)}ª giornata</span>` : ''}</p>
+      <h2><span class="vh">${p.casa ? 'In casa contro' : 'Fuori casa contro'} </span>${h(p.avversario)}</h2>
+      <p class="quando">${h(quando(p))}</p>${p.luogo ? `<p class="dove">${h(p.luogo)}</p>` : ''}</div>
     <div><div class="campo ${p.casa ? '' : 'fuori'}">
       <i class="s1"></i><i class="s2"></i><i class="centro"></i><i class="rete"></i>
       ${inCampo.map((x, i) => `<span class="g p${i} ${st(x.id)}" aria-hidden="true">${h(iniziali(x.nome))}</span>`).join('')}
       <div class="conto">${contoAllaRovescia(p)}</div></div></div>
     <div class="dett">${subito ? vivo : ''}
-      <div><div class="riga-pres"><h3>Presenze per ${h(fmt(p, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span>${dati.giocatori.filter(x => st(x.id) === 'si').length} su ${dati.giocatori.length}</span></div>
-        <ul class="presenze">${dati.giocatori.map(x => `<li><span>${h(x.nome)}</span>${tasti(x)}</li>`).join('')}</ul></div>
+      <div><div class="riga-pres"><h3>Presenze per ${h(fmt(p, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="conta">${dati.giocatori.filter(x => st(x.id) === 'si').length} su ${dati.giocatori.length}</span></div>
+        <ul class="presenze">${dati.giocatori.map(x => `<li><span class="nome"><span class="av ${st(x.id)}" aria-hidden="true">${h(iniziali(x.nome))}</span>${h(x.nome)}</span>${tasti(x)}</li>`).join('')}</ul></div>
       ${p.note ? `<p>${h(p.note)}</p>` : ''}
       ${prec ? `<p>L’ultima volta contro di loro: ${ESITO[L.esito(prec)].toLowerCase()} ${L.punteggio(prec).join('-')}.</p>` : ''}
       ${subito ? '' : vivo}<div class="azioni coppia">${p.luogo ? `<a class="btn" href="${h(maps(p.luogo))}" target="_blank" rel="noopener">Indicazioni</a>` : ''}<button type="button" data-az="ics" data-id="${h(p.id)}">Calendario</button></div>
+      ${ultima && ultima !== oggi ? `<a class="ultima" href="#vista-partite"><span class="t-tit">Ultima partita, ${h(fmt(ultima, { day: 'numeric', month: 'long' }))}</span>
+        <span class="u-riga"><b>${h(ultima.avversario)}</b><span class="cond u-ris"><span class="e ${L.esito(ultima)}" role="img" aria-label="${ESITO[L.esito(ultima)]}">${L.esito(ultima)}</span>${L.punteggio(ultima).join('-')}</span></span>
+        ${parziali(ultima.risultato)}<span class="u-link">Tutte le partite</span></a>` : ''}
     </div></div>`;
 }
 
