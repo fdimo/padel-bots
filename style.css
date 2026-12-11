@@ -322,7 +322,7 @@ details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .presenze .nome{display:flex;align-items:center;gap:12px;min-width:0}
 .av{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:2px dashed #ffffffb3;font:700 14px/1 "Sofia Sans",system-ui,sans-serif}
 .av.si{background:var(--palla);border:2px solid var(--palla);color:var(--ink)}
-.av.no{border-style:solid;opacity:.55;text-decoration:line-through}
+.av.no{border-style:solid;opacity:.55}
 .blu .ultima{display:grid;gap:4px;background:#fff;color:var(--ink);border-radius:12px;padding:14px 16px;text-decoration:none}
 .ultima .u-riga{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:19px}
 .u-ris{display:flex;align-items:center;gap:8px;font-size:28px;white-space:nowrap}
