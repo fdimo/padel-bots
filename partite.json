@@ -321,7 +321,9 @@
       "avversario": "Rookies Vr Padel Club",
       "luogo": "Padel Center Verona",
       "note": "",
-      "presenze": {}
+      "presenze": {
+        "p4": "si"
+      }
     },
     {
       "id": "g5",
