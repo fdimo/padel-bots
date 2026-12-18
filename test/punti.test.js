@@ -101,7 +101,7 @@ test('etichette dei game', () => {
   assert.deepEqual(etichette(g(0, '0010')), []);
 });
 
-test('set con i soli game: conta per le coppie, non per i punti', () => {
+test('set con i soli game: conta per i game vinti, non per i punti', () => {
   const primi = [{ s: 0, c: ['a', 'b'] }, ...game(0, 6), { s: 1 }, ...game(1, 6)];
   const tutti = [...primi, { s: 0, c: ['b', 'a'], game: [2, 6] }];
   const s = calcola({ eventi: tutti });
@@ -110,5 +110,21 @@ test('set con i soli game: conta per le coppie, non per i punti', () => {
   assert.equal(s.storia.length, 12);
   const prima = analisi([primi]), dopo = analisi([tutti]);
   assert.deepEqual(dopo.coppie, { 'a|b': { ids: ['a', 'b'], v: 8, p: 12 } });
-  assert.deepEqual({ ...dopo, coppie: 0 }, { ...prima, coppie: 0 });
+  assert.deepEqual([dopo.vinti, dopo.singoli.a], [[8, 12], { ids: ['a'], v: 8, p: 12 }]);
+  const senza = x => ({ ...x, coppie: 0, singoli: 0, vinti: 0 });
+  assert.deepEqual(senza(dopo), senza(prima));
+});
+
+test('analisi per giocatore e per coppia: solo i game con loro in campo', () => {
+  const e = [[{ s: 0, c: ['a', 'b'] }, ...game(0, 2), { c: ['c', 'a'] }, ...game(1), ...game(0), { c: ['b', 'c'] }, ...game(1)]];
+  const conta = (...chi) => { const x = analisi(e, chi); return [x.game, x.vinti, x.punti]; };
+  assert.deepEqual(conta(), [5, [3, 2], [12, 8]]);
+  assert.deepEqual(conta('a'), [4, [3, 1], [12, 4]]);
+  assert.deepEqual(conta('b'), [3, [2, 1], [8, 4]]);
+  assert.deepEqual(conta('a', 'c'), [2, [1, 1], [4, 4]]);
+  assert.deepEqual(conta('c', 'a'), conta('a', 'c'));
+  assert.deepEqual(conta('a', 'd'), [0, [0, 0], [0, 0]]);
+  assert.deepEqual(Object.keys(analisi(e, ['a']).coppie), ['a|b', 'a|c']);
+  // Chi serve dipende dalla partita intera, non dal filtro: il terzo e il quarto game li apriamo noi e loro.
+  assert.deepEqual([analisi(e, ['a', 'c']).servizio, analisi(e, ['a', 'c']).risposta], [[0, 1], [1, 0]]);
 });

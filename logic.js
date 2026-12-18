@@ -136,23 +136,29 @@ export function etichette(g) {
 
 // Come chiudiamo i game, dalle partite segnate con il contapunti.
 // Ogni conteggio è [vinti, persi]; i tie-break contano solo nei punti totali e nelle coppie.
-export function analisi(cronache) {
+// Con chi = [id] o [id, id] contano solo i game con quei giocatori in campo.
+export function analisi(cronache, chi = []) {
   const vp = () => [0, 0];
   const r = { game: 0, punti: vp(), situazione: { avanti: vp(), pari: vp(), sotto: vp() }, chiave: vp(), pallaBreak: vp(), pallaBreakContro: vp(),
     primo: { vinto: vp(), perso: vp() }, avanti: { su: 0, subito: 0, vantaggi: 0, vantaggiVinti: 0, persi: 0 }, sotto: { su: 0, recuperati: 0 },
-    servizio: vp(), risposta: vp(), star: vp(), coppie: {} };
+    servizio: vp(), risposta: vp(), star: vp(), vinti: vp(), singoli: {}, coppie: {} };
   const conta = (c, vinto) => { c[vinto ? 0 : 1]++; };
-  const coppia = (campo, v, p) => {
+  const dentro = campo => chi.every(id => campo?.includes(id));
+  const aggiungi = (campo, v, p) => {
+    const somma = c => { c.v += v; c.p += p; };
+    r.vinti[0] += v; r.vinti[1] += p;
+    for (const id of campo || []) somma(r.singoli[id] ||= { ids: [id], v: 0, p: 0 });
     if (campo?.length !== 2) return;
-    const ids = [...campo].sort(), c = r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 };
-    c.v += v; c.p += p;
+    const ids = [...campo].sort();
+    somma(r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 });
   };
-  // I set di cui si sanno solo i game contano per le coppie e per nient'altro.
-  for (const e of cronache.flat()) if (e?.game) coppia(e.c, ...e.game);
+  // I set di cui si sanno solo i game contano per i game vinti, di tutti e di ognuno, e per nient'altro.
+  for (const e of cronache.flat()) if (e?.game && dentro(e.c)) aggiungi(e.c, ...e.game);
   for (const eventi of cronache) for (const g of calcola({ eventi }).storia) {
+    if (!dentro(g.campo)) continue;
     const noi = g.chi === 0, x = leggiGame(g);
     r.game++;
-    coppia(g.campo, noi ? 1 : 0, noi ? 0 : 1);
+    aggiungi(g.campo, noi ? 1 : 0, noi ? 0 : 1);
     for (const p of x.punti) conta(r.punti, p.vinto);
     if (g.tb) continue;
     for (const p of x.punti) {

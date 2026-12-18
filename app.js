@@ -55,18 +55,20 @@ const quota = ([v, p]) => v + p ? Math.round(100 * v / (v + p)) : null;
 
 // Resoconto a riquadri: la percentuale grande; con numeri = true (una sola partita) anche "7 su 9".
 // Nella stagione solo percentuali, perché i totali su tutte le partite dicono poco.
-function riassunto(a, numeri) {
-  if (!a.game) return '';
+// Con chi = [id] le coppie diventano "In coppia con"; con due giocatori non servono.
+function riassunto(a, numeri, chi = []) {
+  if (!(a.vinti[0] + a.vinti[1])) return '';
   const quanti = (c, extra = '') => numeri ? `<span class="t-dett">${c[0]} su ${c[0] + c[1]}${extra}</span>` : '';
   const tessera = (t, c, extra) => quota(c) === null ? '' : `<div class="tessera"><span class="t-tit">${t}</span><b class="t-num">${quota(c)}%</b>${quanti(c, extra)}</div>`;
   const barra = (t, c, dett) => quota(c) === null ? '' : `<div class="barra-riga"><span>${t}</span><span class="traccia"><i data-w="${quota(c)}"></i></span><b>${quota(c)}%</b>${numeri ? `<small>${dett || `${c[0]} su ${c[0] + c[1]}`}</small>` : ''}</div>`;
   const gruppo = (t, ...parti) => parti.join('').trim() ? `<section class="blocco"><h4>${t}</h4>${parti.join('')}</section>` : '';
-  const tessere = (x, cls = '') => x ? `<div class="tessere${cls}">${x}</div>` : '';
+  const tessere = x => x ? `<div class="tessere">${x}</div>` : '';
   const S = a.situazione, av = a.avanti;
   const barre = barra('Avanti', S.avanti) + barra('In parità', S.pari) + barra('Sotto', S.sotto);
-  const cop = Object.values(a.coppie).sort((x, y) => (y.v + y.p) - (x.v + x.p))
-    .map(x => barra(h(x.ids.map(nome).join(' e ')), [x.v, x.p], `${x.v} game vinti, ${x.p} persi`)).join('');
-  return gruppo('In generale', tessere(tessera('Punti vinti', a.punti) + tessera('Game tenuti al servizio', a.servizio) + tessera('Break fatti', a.risposta), ' apre'))
+  const elenco = o => Object.values(o).sort((x, y) => (y.v + y.p) - (x.v + x.p))
+    .map(x => barra(h(x.ids.filter(id => chi.length !== 1 || id !== chi[0]).map(nome).join(' e ')), [x.v, x.p], `${x.v} game vinti, ${x.p} persi`)).join('');
+  const campo = (t, x) => gruppo(t, x ? `<p class="nota">Game vinti</p><div class="barre">${x}</div>` : '');
+  return gruppo('In generale', tessere(tessera('Punti vinti', a.punti) + tessera('Game vinti', a.vinti) + tessera('Game tenuti al servizio', a.servizio) + tessera('Break fatti', a.risposta)))
     + gruppo('Avanti o sotto nel game',
       barre ? `<p class="nota">Punti vinti a seconda del punteggio del game</p><div class="barre">${barre}</div>` : '',
       tessere(tessera('Da 40-0 o 40-15: chiusi senza vantaggi', av.su ? [av.subito, av.su - av.subito] : [0, 0], av.su ? `, persi ${av.persi}` : '')
@@ -74,7 +76,22 @@ function riassunto(a, numeri) {
         + tessera('Primo punto vinto: game vinti', a.primo.vinto) + tessera('Primo punto perso: game vinti', a.primo.perso)))
     + gruppo('Punti chiave', tessere(tessera('30-30, 40-40 e palle break', a.chiave) + tessera('Star point', a.star)
       + tessera('Palle break sfruttate', a.pallaBreak) + tessera('Palle break salvate', a.pallaBreakContro)))
-    + gruppo('Coppie in campo', cop ? `<p class="nota">Game vinti</p><div class="barre">${cop}</div>` : '');
+    + (chi.length ? '' : campo('Giocatori in campo', elenco(a.singoli)))
+    + (chi.length > 1 ? '' : campo(chi.length ? 'In coppia con' : 'Coppie in campo', elenco(a.coppie)));
+}
+
+// Squadra: nessuno scelto vuol dire tutta la squadra, uno il singolo, due la coppia.
+let scelti = [];
+const cronache = () => dati.partite.filter(p => p.risultato?.cronaca).map(p => p.risultato.cronaca);
+function disegnaAnalisi() {
+  const el = $('#analisi');
+  if (!el) return;
+  const chi = h(dati.giocatori.filter(g => scelti.includes(g.id)).map(g => g.nome).join(' e ')), insieme = scelti.length > 1 ? ' insieme' : '';
+  const r = riassunto(L.analisi(cronache(), scelti), false, scelti);
+  el.innerHTML = !scelti.length ? r : `<h4 class="chi">${chi}</h4>${r
+    ? `<p class="nota">Come va la squadra con ${chi} in campo${insieme}. Il contapunti non segna chi di voi ha fatto il punto.</p>${r}`
+    : `<p>Ancora nessun game${insieme} segnato con il contapunti.</p>`}`;
+  larghezze();
 }
 
 function puntoPerPunto(r) {
@@ -197,7 +214,8 @@ function disegnaStat() {
   const vp = ([v, p]) => `${v} ${v === 1 ? 'vinta' : 'vinte'}, ${p} ${p === 1 ? 'persa' : 'perse'}`;
   const diff = s.game[0] - s.game[1];
   const righe = dati.giocatori.map(g => [g.nome, s.giocatori[g.id] || 0]).sort((a, b) => b[1] - a[1]);
-  const cronache = dati.partite.filter(p => p.risultato?.cronaca).map(p => p.risultato.cronaca), a = L.analisi(cronache);
+  const segnate = cronache().length;
+  scelti = scelti.filter(id => dati.giocatori.some(g => g.id === id));
   $('#stat').innerHTML = `<div class="tessere numeri">
       ${tile('Punti in classifica', s.set[0], `su ${s.giocate * 3}, uno per set vinto`)}
       ${tile('Partite', s.totale.join('-'), vp(s.totale))}
@@ -207,9 +225,12 @@ function disegnaStat() {
       ${tile('Fuori casa', s.fuori.join('-'), vp(s.fuori))}</div>
     <div class="giocatori"><h3>Presenze</h3><p class="nota">Partite giocate</p><div class="barre">
       ${righe.map(([n, x]) => `<div class="barra-riga larga"><span>${h(n)}</span><span class="traccia"><i data-w="${Math.round(100 * x / s.giocate)}"></i></span><b>${x} su ${s.giocate}</b></div>`).join('')}</div></div>
-    <div class="giocatori"><h3>Come chiudiamo i game</h3>${cronache.length
-      ? `<p class="soft">${cronache.length === 1 ? 'Dalla partita segnata' : `Dalle ${cronache.length} partite segnate`} con il contapunti, in percentuale.</p>${riassunto(a, false)}`
+    <div class="giocatori"><h3>Come chiudiamo i game</h3>${segnate
+      ? `<p class="soft">${segnate === 1 ? 'Dalla partita segnata' : `Dalle ${segnate} partite segnate`} con il contapunti, in percentuale.</p>
+        <fieldset class="scelta-gioc filtro-gioc"><legend>Scegli uno o due giocatori</legend><div class="tocchi">${dati.giocatori.map(x => `<label class="tocco"><input type="checkbox" data-chi="${h(x.id)}" ${scelti.includes(x.id) ? 'checked' : ''}><span><span class="av" aria-hidden="true">${h(iniziali(x.nome))}</span>${h(x.nome)}</span></label>`).join('')}</div></fieldset>
+        <div id="analisi" aria-live="polite"></div>`
       : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
+  disegnaAnalisi();
 }
 
 // Le barre prendono la larghezza da qui: la pagina non accetta stili scritti nell'HTML.
@@ -433,6 +454,14 @@ document.addEventListener('click', e => {
   if (f && dati) { filtro = f.dataset.filtro; disegnaPartite(); }
 });
 
+// Al terzo giocatore esce il primo scelto, come nel contapunti.
+document.addEventListener('change', e => {
+  const id = e.target.dataset?.chi;
+  if (!id || !dati) return;
+  scelti = e.target.checked ? [...scelti, id].slice(-2) : scelti.filter(x => x !== id);
+  document.querySelectorAll('[data-chi]').forEach(c => { c.checked = scelti.includes(c.dataset.chi); });
+  disegnaAnalisi();
+});
 document.addEventListener('toggle', e => { if (e.target.matches?.('.altre')) tutte = e.target.open; }, true);
 
 // Le sezioni seguono l'indirizzo, così il tasto Indietro del telefono torna alla precedente.
