@@ -142,13 +142,17 @@ export function analisi(cronache) {
     primo: { vinto: vp(), perso: vp() }, avanti: { su: 0, subito: 0, vantaggi: 0, vantaggiVinti: 0, persi: 0 }, sotto: { su: 0, recuperati: 0 },
     servizio: vp(), risposta: vp(), star: vp(), coppie: {} };
   const conta = (c, vinto) => { c[vinto ? 0 : 1]++; };
+  const coppia = (campo, v, p) => {
+    if (campo?.length !== 2) return;
+    const ids = [...campo].sort(), c = r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 };
+    c.v += v; c.p += p;
+  };
+  // I set di cui si sanno solo i game contano per le coppie e per nient'altro.
+  for (const e of cronache.flat()) if (e?.game) coppia(e.c, ...e.game);
   for (const eventi of cronache) for (const g of calcola({ eventi }).storia) {
     const noi = g.chi === 0, x = leggiGame(g);
     r.game++;
-    if (g.campo.length === 2) {
-      const ids = [...g.campo].sort(), c = r.coppie[ids.join('|')] ||= { ids, v: 0, p: 0 };
-      noi ? c.v++ : c.p++;
-    }
+    coppia(g.campo, noi ? 1 : 0, noi ? 0 : 1);
     for (const p of x.punti) conta(r.punti, p.vinto);
     if (g.tb) continue;
     for (const p of x.punti) {

@@ -100,3 +100,15 @@ test('etichette dei game', () => {
   assert.deepEqual(etichette(g(1, '0010')), ['Break']);
   assert.deepEqual(etichette(g(0, '0010')), []);
 });
+
+test('set con i soli game: conta per le coppie, non per i punti', () => {
+  const primi = [{ s: 0, c: ['a', 'b'] }, ...game(0, 6), { s: 1 }, ...game(1, 6)];
+  const tutti = [...primi, { s: 0, c: ['b', 'a'], game: [2, 6] }];
+  const s = calcola({ eventi: tutti });
+  assert.deepEqual(s.set, [[6, 0], [0, 6], [2, 6]]);
+  assert.equal(s.finita, true);
+  assert.equal(s.storia.length, 12);
+  const prima = analisi([primi]), dopo = analisi([tutti]);
+  assert.deepEqual(dopo.coppie, { 'a|b': { ids: ['a', 'b'], v: 8, p: 12 } });
+  assert.deepEqual({ ...dopo, coppie: 0 }, { ...prima, coppie: 0 });
+});

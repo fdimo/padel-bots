@@ -5,6 +5,7 @@
 //   { s: 0|1 }         chi serve per primo nel set che comincia
 //   { c: [id, id] }    chi dei nostri è in campo da qui in avanti
 // Un inizio set è un oggetto unico con entrambi: { s, c }.
+// Con { s, c, game: [noi, loro] } del set si sanno solo i game: niente punti, quindi niente storia.
 
 export const testoPunti = (a, b, tb) => tb ? [String(a), String(b)]
   : a >= 3 && b >= 3 ? [a > b ? 'AD' : '40', b > a ? 'AD' : '40']
@@ -38,6 +39,7 @@ export function calcola({ eventi }) {
     if (e && typeof e === 'object') {
       if (e.s === 0 || e.s === 1) s.servizi[s.set.length] = e.s;
       if (Array.isArray(e.c)) s.campo = [...e.c];
+      if (Array.isArray(e.game)) { s.game = [...e.game]; chiudiSet(); }
       continue;
     }
     s.evento = null;
