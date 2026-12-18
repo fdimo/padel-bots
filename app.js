@@ -80,25 +80,32 @@ function riassunto(a, numeri, chi = []) {
     + (chi.length > 1 ? '' : campo(chi.length ? 'In coppia con' : 'Coppie in campo', elenco(a.coppie)));
 }
 
-// Squadra: nessuno scelto vuol dire tutta la squadra, uno il singolo, due la coppia.
-let scelti = [];
-const cronache = () => dati.partite.filter(p => p.risultato?.cronaca).map(p => p.risultato.cronaca);
-function disegnaAnalisi() {
-  const el = $('#analisi');
-  if (!el) return;
-  const chi = h(dati.giocatori.filter(g => scelti.includes(g.id)).map(g => g.nome).join(' e ')), insieme = scelti.length > 1 ? ' insieme' : '';
-  const r = riassunto(L.analisi(cronache(), scelti), false, scelti);
-  el.innerHTML = !scelti.length ? r : `<h4 class="chi">${chi}</h4>${r
-    ? `<p class="nota">Come va la squadra con ${chi} in campo${insieme}. Il contapunti non segna chi di voi ha fatto il punto.</p>${r}`
-    : `<p>Ancora nessun game${insieme} segnato con il contapunti.</p>`}`;
-  larghezze();
+// Resoconto con la scelta dei giocatori: nessuno vuol dire tutta la squadra, uno il singolo, due la coppia.
+// di = id della partita, oppure '' per tutta la stagione (scheda Squadra). Ogni resoconto ricorda la sua scelta.
+const scelte = {};
+const cronache = di => dati.partite.filter(p => p.risultato?.cronaca && (!di || p.id === di)).map(p => p.risultato.cronaca);
+
+function analisiScelta(di) {
+  const chi = scelte[di] || [], r = riassunto(L.analisi(cronache(di), chi), !!di, chi);
+  if (!chi.length) return r;
+  const nomi = h(dati.giocatori.filter(g => chi.includes(g.id)).map(g => g.nome).join(' e ')), insieme = chi.length > 1 ? ' insieme' : '';
+  return `<h4 class="chi">${nomi}</h4>${r
+    ? `<p class="nota">${di ? 'Com’è andata' : 'Come va la squadra'} con ${nomi} in campo${insieme}. Il contapunti non segna chi di voi ha fatto il punto.</p>${r}`
+    : `<p>${di ? `In questa partita nessun game${insieme}.` : `Ancora nessun game${insieme} segnato con il contapunti.`}</p>`}`;
 }
 
-function puntoPerPunto(r) {
-  if (!r.cronaca) return '';
-  const storia = calcola({ eventi: r.cronaca }).storia, a = L.analisi([r.cronaca]);
+function resoconto(di) {
+  // In una partita si sceglie solo tra chi è sceso in campo.
+  const inCampo = L.analisi(cronache(di)).singoli, lista = dati.giocatori.filter(g => !di || inCampo[g.id]);
+  scelte[di] = (scelte[di] || []).filter(id => lista.some(g => g.id === id));
+  return `${lista.length > 1 ? `<fieldset class="scelta-gioc filtro-gioc"><legend>Scegli uno o due giocatori</legend><div class="tocchi">${lista.map(x => `<label class="tocco"><input type="checkbox" data-chi="${h(x.id)}" data-di="${h(di)}" ${scelte[di].includes(x.id) ? 'checked' : ''}><span><span class="av" aria-hidden="true">${h(iniziali(x.nome))}</span>${h(x.nome)}</span></label>`).join('')}</div></fieldset>` : ''}
+    <div class="analisi" aria-live="polite">${analisiScelta(di)}</div>`;
+}
+
+function puntoPerPunto(p) {
+  const storia = calcola({ eventi: p.risultato.cronaca }).storia;
   const set = [1, 2, 3].map(k => storia.filter(g => g.set === k)).filter(l => l.length);
-  return `<details class="pp"><summary>Resoconto della partita</summary>${riassunto(a, true)}</details>
+  return `<details class="pp"><summary>Resoconto della partita</summary>${resoconto(p.id)}</details>
     <details class="pp"><summary>Punto per punto</summary>${set.map(l => `<h4>Set ${l[0].set}</h4><ol class="giochi">${l.map(rigaGame).join('')}</ol>`).join('')}</details>`;
 }
 
@@ -188,7 +195,7 @@ function rigaPartita(p) {
       ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
       ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
       ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div>
-    ${fatta && p.risultato.cronaca ? `<div class="dett-partita">${puntoPerPunto(p.risultato)}</div>` : ''}</article>`;
+    ${fatta && p.risultato.cronaca ? `<div class="dett-partita">${puntoPerPunto(p)}</div>` : ''}</article>`;
 }
 
 // Il calendario è lungo: le prossime quattro sono in vista, le altre si aprono con un tocco.
@@ -214,8 +221,7 @@ function disegnaStat() {
   const vp = ([v, p]) => `${v} ${v === 1 ? 'vinta' : 'vinte'}, ${p} ${p === 1 ? 'persa' : 'perse'}`;
   const diff = s.game[0] - s.game[1];
   const righe = dati.giocatori.map(g => [g.nome, s.giocatori[g.id] || 0]).sort((a, b) => b[1] - a[1]);
-  const segnate = cronache().length;
-  scelti = scelti.filter(id => dati.giocatori.some(g => g.id === id));
+  const segnate = cronache('').length;
   $('#stat').innerHTML = `<div class="tessere numeri">
       ${tile('Punti in classifica', s.set[0], `su ${s.giocate * 3}, uno per set vinto`)}
       ${tile('Partite', s.totale.join('-'), vp(s.totale))}
@@ -227,10 +233,8 @@ function disegnaStat() {
       ${righe.map(([n, x]) => `<div class="barra-riga larga"><span>${h(n)}</span><span class="traccia"><i data-w="${Math.round(100 * x / s.giocate)}"></i></span><b>${x} su ${s.giocate}</b></div>`).join('')}</div></div>
     <div class="giocatori"><h3>Come chiudiamo i game</h3>${segnate
       ? `<p class="soft">${segnate === 1 ? 'Dalla partita segnata' : `Dalle ${segnate} partite segnate`} con il contapunti, in percentuale.</p>
-        <fieldset class="scelta-gioc filtro-gioc"><legend>Scegli uno o due giocatori</legend><div class="tocchi">${dati.giocatori.map(x => `<label class="tocco"><input type="checkbox" data-chi="${h(x.id)}" ${scelti.includes(x.id) ? 'checked' : ''}><span><span class="av" aria-hidden="true">${h(iniziali(x.nome))}</span>${h(x.nome)}</span></label>`).join('')}</div></fieldset>
-        <div id="analisi" aria-live="polite"></div>`
+        ${resoconto('')}`
       : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
-  disegnaAnalisi();
 }
 
 // Le barre prendono la larghezza da qui: la pagina non accetta stili scritti nell'HTML.
@@ -456,11 +460,13 @@ document.addEventListener('click', e => {
 
 // Al terzo giocatore esce il primo scelto, come nel contapunti.
 document.addEventListener('change', e => {
-  const id = e.target.dataset?.chi;
+  const { chi: id, di } = e.target.dataset || {};
   if (!id || !dati) return;
-  scelti = e.target.checked ? [...scelti, id].slice(-2) : scelti.filter(x => x !== id);
-  document.querySelectorAll('[data-chi]').forEach(c => { c.checked = scelti.includes(c.dataset.chi); });
-  disegnaAnalisi();
+  const prima = scelte[di] || [], campo = e.target.closest('fieldset');
+  scelte[di] = e.target.checked ? [...prima, id].slice(-2) : prima.filter(x => x !== id);
+  campo.querySelectorAll('[data-chi]').forEach(c => { c.checked = scelte[di].includes(c.dataset.chi); });
+  campo.nextElementSibling.innerHTML = analisiScelta(di);
+  larghezze();
 });
 document.addEventListener('toggle', e => { if (e.target.matches?.('.altre')) tutte = e.target.open; }, true);
 

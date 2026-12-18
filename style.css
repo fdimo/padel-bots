@@ -361,10 +361,10 @@ details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .l-scelta button,#live .tocco>span{min-height:48px}
 }
 
-/* Squadra: statistiche per giocatore o coppia */
+/* Statistiche per giocatore o coppia, in Squadra e nel resoconto della partita */
 .filtro-gioc{margin-top:16px}
 .filtro-gioc .tocco>span{background:var(--bg)}
 .filtro-gioc .tocco input:checked+span{background:var(--azione);color:var(--su-azione)}
 .filtro-gioc .tocco input:checked+span .av{background:var(--palla);border-color:var(--palla);color:var(--ink)}
-#analisi .chi{font:800 26px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:24px 0 8px}
+.analisi .chi{font:800 26px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:24px 0 8px}
 @media(min-width:860px){.filtro-gioc .tocchi{grid-template-columns:repeat(4,minmax(0,1fr));max-width:820px}}
