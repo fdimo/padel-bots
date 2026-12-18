@@ -127,7 +127,7 @@ function riepilogo(p) {
 
 // Il link apre la pagina su quella partita, con il resoconto già aperto. Per leggere non serve la chiave.
 const linkPartita = p => `${location.origin}${location.pathname}#partita-${encodeURIComponent(p.id)}`;
-const perCoach = p => `${riepilogo(p)}\n\nResoconto e punto per punto:\n${linkPartita(p)}`;
+const messaggio = p => `${riepilogo(p)}\n\n${p.risultato.cronaca ? 'Resoconto e punto per punto' : 'La partita sul sito'}:\n${linkPartita(p)}`;
 
 function contoAllaRovescia(p) {
   const g = L.giorniMancanti(p);
@@ -208,8 +208,7 @@ function rigaPartita(p) {
   const ris = fatta ? `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]}">${L.esito(p)}</span>${L.punteggio(p).join('-')}` : '';
   const manca = { rinviata: `Rinviata, da recuperare entro il ${new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' }).format(L.recupero(p))}`, 'senza-risultato': 'Manca il risultato' }[s];
   const modifica = m ? `<button type="button" class="link" data-az="modifica" data-id="${h(p.id)}">${s === 'senza-risultato' ? 'Inserisci il risultato' : 'Modifica'}</button>` : '';
-  const condividi = fatta ? `<a class="btn link" href="${h(wa(riepilogo(p)))}" target="_blank" rel="noopener">Condividi su WhatsApp</a>` : '';
-  const coach = fatta && p.risultato.cronaca ? `<a class="btn link" href="${h(wa(perCoach(p)))}" target="_blank" rel="noopener">Manda al coach</a>` : '';
+  const condividi = fatta ? `<a class="btn link" href="${h(wa(messaggio(p)))}" target="_blank" rel="noopener">Condividi</a>` : '';
   return `<article class="partita" data-partita="${h(p.id)}">
     <div class="giorno"><b class="cond">${fmt(p, { day: 'numeric' })}</b>${fmt(p, { month: 'short' })}<br>${fmt(p, { weekday: 'short' })}</div>
     <div><h3>${h(p.avversario)}</h3>
@@ -219,7 +218,7 @@ function rigaPartita(p) {
     <div class="sotto">
       ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
       ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
-      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}${coach}</div>` : ''}</div>
+      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div>
     ${fatta && p.risultato.cronaca ? `<div class="dett-partita">${puntoPerPunto(p)}</div>` : ''}</article>`;
 }
 
