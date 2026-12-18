@@ -125,6 +125,10 @@ function riepilogo(p) {
   ].join('\n');
 }
 
+// Il link apre la pagina su quella partita, con il resoconto già aperto. Per leggere non serve la chiave.
+const linkPartita = p => `${location.origin}${location.pathname}#partita-${encodeURIComponent(p.id)}`;
+const perCoach = p => `${riepilogo(p)}\n\nResoconto e punto per punto:\n${linkPartita(p)}`;
+
 function contoAllaRovescia(p) {
   const g = L.giorniMancanti(p);
   if (p.ora && L.inizio(p) <= new Date()) return '<b class="cond parola">Si gioca</b>';
@@ -205,6 +209,7 @@ function rigaPartita(p) {
   const manca = { rinviata: `Rinviata, da recuperare entro il ${new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' }).format(L.recupero(p))}`, 'senza-risultato': 'Manca il risultato' }[s];
   const modifica = m ? `<button type="button" class="link" data-az="modifica" data-id="${h(p.id)}">${s === 'senza-risultato' ? 'Inserisci il risultato' : 'Modifica'}</button>` : '';
   const condividi = fatta ? `<a class="btn link" href="${h(wa(riepilogo(p)))}" target="_blank" rel="noopener">Condividi su WhatsApp</a>` : '';
+  const coach = fatta && p.risultato.cronaca ? `<a class="btn link" href="${h(wa(perCoach(p)))}" target="_blank" rel="noopener">Manda al coach</a>` : '';
   return `<article class="partita" data-partita="${h(p.id)}">
     <div class="giorno"><b class="cond">${fmt(p, { day: 'numeric' })}</b>${fmt(p, { month: 'short' })}<br>${fmt(p, { weekday: 'short' })}</div>
     <div><h3>${h(p.avversario)}</h3>
@@ -214,7 +219,7 @@ function rigaPartita(p) {
     <div class="sotto">
       ${fatta ? `${parziali(p.risultato)}${p.giocato?.length ? `<p class="soft">In campo: ${h(p.giocato.map(nome).join(', '))}</p>` : ''}` : ''}
       ${p.note && fatta ? `<p class="soft">${h(p.note)}</p>` : ''}
-      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}</div>` : ''}</div>
+      ${modifica || condividi ? `<div class="azioni">${modifica}${condividi}${coach}</div>` : ''}</div>
     ${fatta && p.risultato.cronaca ? `<div class="dett-partita">${puntoPerPunto(p)}</div>` : ''}</article>`;
 }
 
@@ -306,8 +311,11 @@ function disegnaStat() {
 // Le barre prendono la larghezza da qui: la pagina non accetta stili scritti nell'HTML.
 const larghezze = () => document.querySelectorAll('[data-w]').forEach(e => { e.style.width = `${e.dataset.w}%`; });
 
+let mostrato = '';
+const impronta = () => JSON.stringify([dati, dati.partite.map(p => L.stato(p))]);
 function disegna() {
   if (!dati) return;
+  mostrato = impronta();
   const m = store.puoScrivere();
   $('#squadra').textContent = document.title = dati.squadra;
   $('#campionato').textContent = dati.campionato;
@@ -507,15 +515,7 @@ const azioni = {
     $(`[data-m=${misura}]`).focus({ preventScroll: true });
   },
   // Porta alla partita nell'elenco, con il resoconto già aperto se c'è.
-  vai(b) {
-    filtro = 'tutte';
-    disegnaPartite();
-    const a = document.querySelector(`[data-partita="${CSS.escape(b.dataset.id)}"]`);
-    a.querySelector('.pp')?.setAttribute('open', '');
-    // Il cambio di sezione riporta in cima: si scorre subito dopo.
-    addEventListener('hashchange', () => a.scrollIntoView(), { once: true });
-    location.hash = '#vista-partite';
-  },
+  vai(b) { location.hash = `#partita-${encodeURIComponent(b.dataset.id)}`; },
   live(b) {
     const p = dati.partite.find(x => x.id === b.dataset.id);
     const altro = leggiLive();
@@ -555,10 +555,23 @@ document.addEventListener('toggle', e => { if (e.target.matches?.('.altre')) tut
 
 // Le sezioni seguono l'indirizzo, così il tasto Indietro del telefono torna alla precedente.
 function mostraVista() {
-  const v = ['partite', 'squadra'].find(x => location.hash === `#vista-${x}`) || 'prossima';
+  const partita = location.hash.startsWith('#partita-');
+  const v = partita ? 'partite' : ['partite', 'squadra'].find(x => location.hash === `#vista-${x}`) || 'prossima';
   document.body.dataset.vista = v;
   document.querySelectorAll('.barra a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   scrollTo(0, 0);
+  if (partita) apriPartita();
+}
+// #partita-<id>: porta alla partita nell'elenco, con il resoconto aperto se c'è.
+function apriPartita() {
+  if (!dati || !location.hash.startsWith('#partita-')) return;
+  if (filtro !== 'tutte') { filtro = 'tutte'; disegnaPartite(); }
+  const id = location.hash.slice('#partita-'.length), a = [...document.querySelectorAll('[data-partita]')].find(x => encodeURIComponent(x.dataset.partita) === id);
+  if (!a) return;
+  const chiuse = a.closest('.altre');
+  if (chiuse) chiuse.open = true;
+  a.querySelector('.pp')?.setAttribute('open', '');
+  a.scrollIntoView();
 }
 addEventListener('hashchange', mostraVista);
 mostraVista();
@@ -568,7 +581,13 @@ async function carica() {
   const v = versione;
   try {
     const d = await store.carica();
-    if (!occupato && v === versione && !$('#dlg').open) { dati = d; disegna(); }
+    if (!occupato && v === versione && !$('#dlg').open) {
+      // Se non è cambiato niente non si ridisegna tutto: chi sta leggendo un resoconto lo ritrova aperto.
+      const primo = !dati;
+      dati = d;
+      if (impronta() === mostrato) disegnaProssima(); else disegna();
+      if (primo) { apriPartita(); document.fonts?.ready.then(apriPartita); }
+    }
   } catch {
     if (!dati) $('#prossima').innerHTML = '<p>Non riesco a caricare le partite. Controlla la connessione e riapri la pagina.</p>';
   }
