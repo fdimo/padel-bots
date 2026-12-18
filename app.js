@@ -45,10 +45,11 @@ function rigaGame(g) {
     const fine = i === g.punti.length - 1 && !g.tb;
     return `<li class="${p ? '' : 'n'}">${fine ? 'Game' : testoPunti(a, b, g.tb).join('-')}</li>`;
   }).join('');
-  const chi = [g.serve ? 'servono loro' : 'serviamo noi', ...(g.campo.length ? [g.campo.map(nome).join(' e ')] : [])].join(', ');
+  const chi = g.batte ? `serve ${nome(g.batte)}, con ${g.campo.filter(id => id !== g.batte).map(nome).join('')}`
+    : [g.serve ? 'servono loro' : 'serviamo noi', ...(g.campo.length ? [g.campo.map(nome).join(' e ')] : [])].join(', ');
   const tag = L.etichette(g).map(x => `<span class="tag${/^(Perso|Break subito|Star point perso)/.test(x) ? ' male' : ''}">${x}</span>`).join('');
   return `<li class="${g.chi ? '' : 'vinto'}"><div class="gtesta"><b>${g.tb ? 'Tie-break' : `Game ${g.n}`}</b><span class="cond">${g.dopo.join('-')}</span></div>
-    ${tag ? `<p class="tags">${tag}</p>` : ''}<p class="soft">${h(chi)}</p><ol class="prog" aria-label="Punteggio dopo ogni punto">${prog}</ol></li>`;
+    ${tag ? `<p class="tags">${tag}</p>` : ''}<p class="soft">${h(chi)}</p>${prog ? `<ol class="prog" aria-label="Punteggio dopo ogni punto">${prog}</ol>` : '<p class="soft">Segnato solo il game, senza i punti</p>'}</li>`;
 }
 
 const quota = ([v, p]) => v + p ? Math.round(100 * v / (v + p)) : null;
@@ -68,7 +69,12 @@ function riassunto(a, numeri, chi = []) {
   const elenco = o => Object.values(o).sort((x, y) => (y.v + y.p) - (x.v + x.p))
     .map(x => barra(h(x.ids.filter(id => chi.length !== 1 || id !== chi[0]).map(nome).join(' e ')), [x.v, x.p], `${x.v} game vinti, ${x.p} persi`)).join('');
   const campo = (t, x) => gruppo(t, x ? `<p class="nota">Game vinti</p><div class="barre">${x}</div>` : '');
+  const uno = chi.length === 1 && a.servizi[chi[0]];
+  const alServizio = uno
+    ? gruppo(`Quando serve ${h(nome(chi[0]))}`, tessere(tessera('Game tenuti', [uno.v, uno.p]) + tessera('Punti vinti', uno.punti)))
+    : chi.length === 1 || !Object.keys(a.servizi).length ? '' : gruppo('Chi serve', `<p class="nota">Game tenuti quando serve</p><div class="barre">${elenco(a.servizi)}</div>`);
   return gruppo('In generale', tessere(tessera('Punti vinti', a.punti) + tessera('Game vinti', a.vinti) + tessera('Game tenuti al servizio', a.servizio) + tessera('Break fatti', a.risposta)))
+    + alServizio
     + gruppo('Avanti o sotto nel game',
       barre ? `<p class="nota">Punti vinti a seconda del punteggio del game</p><div class="barre">${barre}</div>` : '',
       tessere(tessera('Da 40-0 o 40-15: chiusi senza vantaggi', av.su ? [av.subito, av.su - av.subito] : [0, 0], av.su ? `, persi ${av.persi}` : '')
@@ -141,6 +147,20 @@ function tastoLive(prossima) {
   return prossima ? `<button type="button" class="si" data-az="live" data-id="${h(prossima.id)}">Segna i punti live</button>` : '';
 }
 
+// Com'è andata l'ultima volta contro la stessa squadra: risultato, numeri del contapunti se ci sono, e note.
+function schedaPrecedente(q) {
+  const a = q.risultato.cronaca && L.analisi([q.risultato.cronaca]), m = store.puoScrivere();
+  const voce = (t, c) => c[0] + c[1] ? `<div><dt>${t}</dt><dd><b>${quota(c)}%</b> ${c[0]} su ${c[0] + c[1]}</dd></div>` : '';
+  const numeri = a ? voce('Punti vinti', a.punti) + voce('Game tenuti al servizio', a.servizio) + voce('Break fatti', a.risposta) + voce('Punti chiave', a.chiave) : '';
+  const coppie = a ? Object.values(a.coppie).sort((x, y) => (y.v + y.p) - (x.v + x.p)).map(x => `${h(x.ids.map(nome).join(' e '))} ${x.v}-${x.p}`).join(', ') : '';
+  return `<section class="ultima prec"><h3>L’ultima volta contro di loro</h3>
+    <div class="u-riga"><span class="soft">${h(fmt(q, { day: 'numeric', month: 'long' }))}, ${dove(q).toLowerCase()}</span><span class="cond u-ris"><span class="e ${L.esito(q)}" role="img" aria-label="${ESITO[L.esito(q)]}">${L.esito(q)}</span>${L.punteggio(q).join('-')}</span></div>
+    ${parziali(q.risultato)}${numeri ? `<dl class="voci">${numeri}</dl>` : ''}
+    ${coppie ? `<p><b>Game per coppia:</b> ${coppie}</p>` : q.giocato?.length ? `<p>In campo: ${h(q.giocato.map(nome).join(', '))}</p>` : ''}
+    ${q.note ? `<p class="appunti"><b>Note:</b> ${h(q.note)}</p>` : ''}
+    <div class="azioni"><button type="button" class="link" data-az="vai" data-id="${h(q.id)}">Vedi la partita</button>${m ? `<button type="button" class="link" data-az="modifica" data-id="${h(q.id)}">${q.note ? 'Modifica le note' : 'Aggiungi una nota'}</button>` : ''}</div></section>`;
+}
+
 function disegnaProssima() {
   const p = L.prossima(dati.partite), m = store.puoScrivere();
   if (!p) {
@@ -171,9 +191,9 @@ function disegnaProssima() {
       <div><div class="riga-pres"><h3>Presenze per ${h(fmt(p, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="conta">${dati.giocatori.filter(x => st(x.id) === 'si').length} su ${dati.giocatori.length}</span></div>
         <ul class="presenze">${dati.giocatori.map(x => `<li><span class="nome"><span class="av ${st(x.id)}" aria-hidden="true">${h(iniziali(x.nome))}</span>${h(x.nome)}</span>${tasti(x)}</li>`).join('')}</ul></div>
       ${p.note ? `<p>${h(p.note)}</p>` : ''}
-      ${prec ? `<p>L’ultima volta contro di loro: ${ESITO[L.esito(prec)].toLowerCase()} ${L.punteggio(prec).join('-')}.</p>` : ''}
       ${subito ? '' : vivo}<div class="azioni coppia">${p.luogo ? `<a class="btn" href="${h(maps(p.luogo))}" target="_blank" rel="noopener">Indicazioni</a>` : ''}<button type="button" data-az="ics" data-id="${h(p.id)}">Calendario</button></div>
-      ${ultima && ultima !== oggi ? `<a class="ultima" href="#vista-partite"><span class="t-tit">Ultima partita, ${h(fmt(ultima, { day: 'numeric', month: 'long' }))}</span>
+      ${prec ? schedaPrecedente(prec) : ''}
+      ${ultima && ultima !== oggi && ultima !== prec ? `<a class="ultima" href="#vista-partite"><span class="t-tit">Ultima partita, ${h(fmt(ultima, { day: 'numeric', month: 'long' }))}</span>
         <span class="u-riga"><b>${h(ultima.avversario)}</b><span class="cond u-ris"><span class="e ${L.esito(ultima)}" role="img" aria-label="${ESITO[L.esito(ultima)]}">${L.esito(ultima)}</span>${L.punteggio(ultima).join('-')}</span></span>
         ${parziali(ultima.risultato)}<span class="u-link">Tutte le partite</span></a>` : ''}
     </div></div>`;
@@ -185,7 +205,7 @@ function rigaPartita(p) {
   const manca = { rinviata: `Rinviata, da recuperare entro il ${new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' }).format(L.recupero(p))}`, 'senza-risultato': 'Manca il risultato' }[s];
   const modifica = m ? `<button type="button" class="link" data-az="modifica" data-id="${h(p.id)}">${s === 'senza-risultato' ? 'Inserisci il risultato' : 'Modifica'}</button>` : '';
   const condividi = fatta ? `<a class="btn link" href="${h(wa(riepilogo(p)))}" target="_blank" rel="noopener">Condividi su WhatsApp</a>` : '';
-  return `<article class="partita">
+  return `<article class="partita" data-partita="${h(p.id)}">
     <div class="giorno"><b class="cond">${fmt(p, { day: 'numeric' })}</b>${fmt(p, { month: 'short' })}<br>${fmt(p, { weekday: 'short' })}</div>
     <div><h3>${h(p.avversario)}</h3>
       <p class="meta"><span class="chip ${p.casa ? 'casa' : 'fuori'}">${p.casa ? 'In casa' : 'Fuori'}</span>${!fatta && p.ora ? `<b>ore ${h(p.ora)}</b>` : ''}${p.giornata ? `<span>${h(p.giornata)}ª giornata</span>` : ''}</p>
@@ -213,6 +233,50 @@ function disegnaPartite() {
   larghezze();
 }
 
+// Andamento: una misura alla volta, una partita per punto. Le partite senza quel dato non compaiono.
+const MISURE = { game: 'Game vinti', punti: 'Punti vinti', servizio: 'Game al servizio', chiave: 'Punti chiave' };
+let misura = 'game', scelto = null;
+const breve = p => fmt(p, { day: 'numeric', month: 'short' });
+const serieMisura = () => L.andamento(dati.partite).filter(x => x[misura]);
+
+function lettura(x) {
+  return `<b class="t-num">${quota(x[misura])}%</b><span><b>${h(x.p.avversario)}</b><br>${h(breve(x.p))}, ${x[misura][0]} su ${x[misura][0] + x[misura][1]}</span>`;
+}
+
+function grafico(l) {
+  const [W, X0, X1, Y0, Y1] = [340, 54, 326, 12, 132], n = l.length, passo = n > 1 ? (X1 - X0) / (n - 1) : X1 - X0;
+  const x = i => n > 1 ? X0 + i * passo : (X0 + X1) / 2, y = q => Y1 - (Y1 - Y0) * q / 100;
+  const punti = l.map((r, i) => [x(i), y(quota(r[misura]))].map(v => +v.toFixed(1)));
+  const ultima = l[n - 1];
+  return `<svg class="grafico" viewBox="0 0 ${W} 160" role="img" aria-label="${MISURE[misura]}, partita per partita: ${l.map(r => `${quota(r[misura])}%`).join(', ')}">
+    ${[0, 50, 100].map(q => `<line class="griglia" x1="${X0 - 6}" x2="${W - 4}" y1="${y(q)}" y2="${y(q)}"/><text x="${X0 - 12}" y="${y(q) + 5}" text-anchor="end">${q}%</text>`).join('')}
+    ${n > 1 ? `<polyline points="${punti.map(p => p.join(',')).join(' ')}"/>` : ''}
+    ${punti.map(([a, b], i) => `<circle class="${i === scelto ? 'ora' : ''}" cx="${a}" cy="${b}" r="${n > 14 ? 4 : 5}"/>`).join('')}
+    <text x="${n > 1 ? X0 : x(0)}" y="156" text-anchor="${n > 1 ? 'start' : 'middle'}">${h(breve(l[0].p))}</text>${n > 1 ? `<text x="${X1 + 10}" y="156" text-anchor="end">${h(breve(ultima.p))}</text>` : ''}
+    ${punti.map(([a], i) => `<rect class="presa" data-pt="${i}" x="${(a - passo / 2).toFixed(1)}" y="0" width="${passo.toFixed(1)}" height="140"/>`).join('')}</svg>`;
+}
+
+function disegnaAndamento() {
+  const l = serieMisura();
+  scelto = l.length - 1;
+  $('#andamento').innerHTML = `<h3>Andamento</h3><p class="nota">Partita per partita, in percentuale</p>
+    <div class="misure" role="group" aria-label="Cosa guardare">${Object.entries(MISURE).map(([k, t]) => `<button type="button" data-az="misura" data-m="${k}" aria-pressed="${k === misura}">${t}</button>`).join('')}</div>
+    ${l.length ? `<div class="lettura" aria-live="polite">${lettura(l[scelto])}</div>${grafico(l)}
+    ${misura === 'chiave' ? '<p class="nota">30-30, 40-40 e palle break</p>' : ''}
+    ${l.length < 2 ? '<p class="nota">La linea compare dalla seconda partita segnata con il contapunti.</p>' : ''}
+    <details class="pp"><summary>Tutti i numeri</summary><dl class="voci">${l.map(x => `<div><dt>${h(x.p.avversario)}, ${h(breve(x.p))}</dt><dd><b>${quota(x[misura])}%</b> ${x[misura][0]} su ${x[misura][0] + x[misura][1]}</dd></div>`).reverse().join('')}</dl></details>`
+    : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}`;
+}
+
+// Toccando il grafico (o passandoci sopra con il mouse) si legge la partita più vicina.
+function leggiPunto(e) {
+  const i = Number(e.target.dataset?.pt ?? NaN);
+  if (Number.isNaN(i) || i === scelto) return;
+  scelto = i;
+  document.querySelectorAll('#andamento circle').forEach((c, k) => c.classList.toggle('ora', k === i));
+  $('#andamento .lettura').innerHTML = lettura(serieMisura()[i]);
+}
+
 function disegnaStat() {
   const s = L.statistiche(dati.partite);
   if (!s.giocate) { $('#stat').innerHTML = '<p class="soft">Le statistiche compaiono dopo la prima partita giocata.</p>'; return; }
@@ -229,12 +293,14 @@ function disegnaStat() {
       <div class="tessera"><span class="t-tit">Ultimi risultati</span><div class="serie">${ultime.map(p => `<span class="e ${L.esito(p)}" role="img" aria-label="${ESITO[L.esito(p)]} contro ${h(p.avversario)}" title="${h(p.avversario)} ${L.punteggio(p).join('-')}">${L.esito(p)}</span>`).join('')}</div></div>
       ${tile('In casa', s.casa.join('-'), vp(s.casa))}
       ${tile('Fuori casa', s.fuori.join('-'), vp(s.fuori))}</div>
+    <div class="giocatori" id="andamento"></div>
     <div class="giocatori"><h3>Presenze</h3><p class="nota">Partite giocate</p><div class="barre">
       ${righe.map(([n, x]) => `<div class="barra-riga larga"><span>${h(n)}</span><span class="traccia"><i data-w="${Math.round(100 * x / s.giocate)}"></i></span><b>${x} su ${s.giocate}</b></div>`).join('')}</div></div>
     <div class="giocatori"><h3>Come chiudiamo i game</h3>${segnate
       ? `<p class="soft">${segnate === 1 ? 'Dalla partita segnata' : `Dalle ${segnate} partite segnate`} con il contapunti, in percentuale.</p>
         ${resoconto('')}`
       : '<p class="soft">Compare dopo la prima partita segnata con il contapunti.</p>'}</div>`;
+  disegnaAndamento();
 }
 
 // Le barre prendono la larghezza da qui: la pagina non accetta stili scritti nell'HTML.
@@ -435,6 +501,21 @@ const azioni = {
     };
     if (store.puoScrivere()) segna(); else formAccesso(segna);
   },
+  misura(b) {
+    misura = b.dataset.m;
+    disegnaAndamento();
+    $(`[data-m=${misura}]`).focus({ preventScroll: true });
+  },
+  // Porta alla partita nell'elenco, con il resoconto già aperto se c'è.
+  vai(b) {
+    filtro = 'tutte';
+    disegnaPartite();
+    const a = document.querySelector(`[data-partita="${CSS.escape(b.dataset.id)}"]`);
+    a.querySelector('.pp')?.setAttribute('open', '');
+    // Il cambio di sezione riporta in cima: si scorre subito dopo.
+    addEventListener('hashchange', () => a.scrollIntoView(), { once: true });
+    location.hash = '#vista-partite';
+  },
   live(b) {
     const p = dati.partite.find(x => x.id === b.dataset.id);
     const altro = leggiLive();
@@ -458,6 +539,8 @@ document.addEventListener('click', e => {
   if (f && dati) { filtro = f.dataset.filtro; disegnaPartite(); }
 });
 
+document.addEventListener('click', leggiPunto);
+document.addEventListener('pointerover', leggiPunto);
 // Al terzo giocatore esce il primo scelto, come nel contapunti.
 document.addEventListener('change', e => {
   const { chi: id, di } = e.target.dataset || {};

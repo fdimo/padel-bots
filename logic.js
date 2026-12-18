@@ -141,7 +141,7 @@ export function analisi(cronache, chi = []) {
   const vp = () => [0, 0];
   const r = { game: 0, punti: vp(), situazione: { avanti: vp(), pari: vp(), sotto: vp() }, chiave: vp(), pallaBreak: vp(), pallaBreakContro: vp(),
     primo: { vinto: vp(), perso: vp() }, avanti: { su: 0, subito: 0, vantaggi: 0, vantaggiVinti: 0, persi: 0 }, sotto: { su: 0, recuperati: 0 },
-    servizio: vp(), risposta: vp(), star: vp(), vinti: vp(), singoli: {}, coppie: {} };
+    servizio: vp(), risposta: vp(), star: vp(), vinti: vp(), singoli: {}, coppie: {}, servizi: {} };
   const conta = (c, vinto) => { c[vinto ? 0 : 1]++; };
   const dentro = campo => chi.every(id => campo?.includes(id));
   const aggiungi = (campo, v, p) => {
@@ -161,6 +161,13 @@ export function analisi(cronache, chi = []) {
     aggiungi(g.campo, noi ? 1 : 0, noi ? 0 : 1);
     for (const p of x.punti) conta(r.punti, p.vinto);
     if (g.tb) continue;
+    conta(r[g.serve === 0 ? 'servizio' : 'risposta'], noi);
+    if (g.batte) {
+      const c = r.servizi[g.batte] ||= { ids: [g.batte], v: 0, p: 0, punti: vp() };
+      noi ? c.v++ : c.p++;
+      for (const p of x.punti) conta(c.punti, p.vinto);
+    }
+    if (!g.punti.length) continue; // segnato solo il game
     for (const p of x.punti) {
       conta(r.situazione[p.situazione], p.vinto);
       if (p.chiave) conta(r.chiave, p.vinto);
@@ -168,7 +175,6 @@ export function analisi(cronache, chi = []) {
       if (p.pallaBreakContro) conta(r.pallaBreakContro, p.vinto);
     }
     conta(r.primo[x.primo === 0 ? 'vinto' : 'perso'], noi);
-    conta(r[g.serve === 0 ? 'servizio' : 'risposta'], noi);
     if (x.avanti) {
       r.avanti.su++;
       if (!noi) r.avanti.persi++;
@@ -179,3 +185,9 @@ export function analisi(cronache, chi = []) {
   }
   return r;
 }
+
+// Una riga per partita giocata, in ordine di data. I game vinti si sanno sempre; il resto solo con il contapunti (altrimenti null).
+export const andamento = partite => partite.filter(giocata).sort(perData).map(p => {
+  const a = p.risultato.cronaca && analisi([p.risultato.cronaca]), se = c => c && c[0] + c[1] ? c : null;
+  return { p, game: gameTotali(p.risultato), punti: se(a?.punti), servizio: se(a?.servizio), chiave: se(a?.chiave) };
+});

@@ -145,10 +145,10 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .l-hint{font-size:15px;margin-top:6px}
 .l-chi{font-size:15px;opacity:.9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .l-campo{position:relative;display:grid;grid-template-rows:1fr 1fr;border:3px solid #fff;border-radius:3px;background:var(--campo)}
-#live .l-campo button{border:0;border-radius:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:16px 12px;justify-items:center;background:none}
+#live .l-campo button{border:0;border-radius:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;padding:16px 12px;justify-items:center;background:none}
 #live .l-campo button:active{background:#ffffff2e}
 #live .l-campo button+button{border-top:4px solid #fff}
-.l-campo b{font-size:min(38vw,21vh);line-height:1;align-self:center}
+.l-campo b{font-size:min(38vw,17vh);line-height:1;align-self:center}
 .l-nome{font-size:18px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .l-serve{visibility:hidden;background:var(--palla);color:var(--ink);border-radius:20px;padding:5px 14px}
 .l-serve.on{visibility:visible}
@@ -164,11 +164,11 @@ ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .l-campo{grid-template-rows:none;grid-template-columns:1fr 1fr}
 #live .l-campo button{padding:10px}
 #live .l-campo button+button{border-top:0;border-left:4px solid #fff}
-.l-campo b{font-size:min(24vw,40vh)}
+.l-campo b{font-size:min(24vw,30vh)}
 .l-msg{top:auto;bottom:8px;transform:translateX(-50%)}
 }
 html:has(#live[open]){overflow:hidden}
-@media(orientation:portrait){#live .l-campo button+button{padding-top:30px}#live .l-campo button:first-child{padding-bottom:30px}}
+@media(orientation:portrait){#live .l-campo button+button{padding-top:42px}#live .l-campo button:first-child{padding-bottom:42px}}
 
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button,a,summary,label{touch-action:manipulation}
@@ -368,3 +368,36 @@ details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .filtro-gioc .tocco input:checked+span .av{background:var(--palla);border-color:var(--palla);color:var(--ink)}
 .analisi .chi{font:800 26px/1.1 "Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;margin:24px 0 8px}
 @media(min-width:860px){.filtro-gioc .tocchi{grid-template-columns:repeat(4,minmax(0,1fr));max-width:820px}}
+
+/* Contapunti: cinque tasti in fondo su una riga, finché ci stanno */
+.l-piede button{flex:1 1 auto;padding-inline:8px}
+.l-piede [data-l=azzera]{margin-left:0}
+#live [data-b][aria-pressed=true]::before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--palla);box-shadow:0 0 0 2px var(--ink);margin-right:10px}
+.l-cosa{font-size:20px;font-weight:700}
+#live [data-solo]{min-height:96px;font-size:20px;font-weight:700;overflow-wrap:anywhere}
+
+/* Elenco di voci con il numero a destra */
+.voci{margin:0;display:grid}
+.voci>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--riga)}
+.voci dd{margin:0;white-space:nowrap;color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+.voci dd b{font-size:18px;color:var(--ink);margin-right:4px}
+/* L'ultima volta contro la prossima avversaria */
+.prec{gap:8px}
+.prec .azioni{column-gap:24px}
+.blu .prec button{color:var(--azione)}
+
+/* Andamento partita per partita */
+#andamento{max-width:440px}
+.misure{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.misure button{padding-inline:8px;background:var(--bg);border-color:var(--riga);color:var(--ink);min-height:48px}
+.misure [aria-pressed=true]{background:var(--azione);border-color:var(--azione);color:var(--su-azione)}
+.lettura{display:flex;align-items:center;gap:14px;margin:20px 0 8px;font-size:15px;line-height:1.35;min-height:42px}
+.lettura .t-num{font-size:40px}
+.grafico{display:block;width:100%;height:auto;touch-action:manipulation}
+.grafico text{font:400 14px "Sofia Sans",system-ui,sans-serif;fill:var(--soft)}
+.griglia{stroke:var(--riga);stroke-width:1}
+.grafico polyline{fill:none;stroke:var(--azione);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.grafico circle{fill:var(--azione);stroke:var(--tinta);stroke-width:2}
+.grafico .ora{stroke:var(--ink);stroke-width:2.5}
+.presa{fill:transparent;cursor:pointer}
+#andamento .pp{margin-top:12px}

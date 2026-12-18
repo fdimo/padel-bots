@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calcola } from '../punti.js';
-import { analisi, etichette } from '../logic.js';
+import { analisi, andamento, etichette } from '../logic.js';
 
 const punti = t => [...t].map(Number);
 const game = (chi, n = 1) => Array(4 * n).fill(chi);
@@ -127,4 +127,48 @@ test('analisi per giocatore e per coppia: solo i game con loro in campo', () => 
   assert.deepEqual(Object.keys(analisi(e, ['a']).coppie), ['a|b', 'a|c']);
   // Chi serve dipende dalla partita intera, non dal filtro: il terzo e il quarto game li apriamo noi e loro.
   assert.deepEqual([analisi(e, ['a', 'c']).servizio, analisi(e, ['a', 'c']).risposta], [[0, 1], [1, 0]]);
+});
+
+test('solo il game: conta per game e servizio, non per i punti', () => {
+  const s = c({ c: ['a', 'b'] }, game(0), punti('011'), { g: 1 }, game(0));
+  assert.deepEqual([s.game, s.testo, s.serve], [[2, 1], ['0', '0'], 1]);
+  assert.deepEqual([s.storia[1].punti, s.storia[1].serve, s.storia[1].chi, s.storia[1].dopo], [[], 1, 1, [1, 1]]);
+  const a = analisi([[{ s: 0, c: ['a', 'b'] }, ...game(0), ...punti('011'), { g: 1 }, ...game(0)]]);
+  assert.deepEqual([a.vinti, a.punti, a.servizio, a.risposta], [[2, 1], [8, 0], [2, 0], [0, 1]]);
+  assert.deepEqual([a.primo, a.avanti.su], [{ vinto: [2, 0], perso: [0, 0] }, 2]);
+  assert.deepEqual(etichette(c({ g: 1 }).storia[0]), ['Break subito']);
+});
+test('solo il game chiude set, tie-break e game decisivo', () => {
+  const g = (chi, n) => Array(n).fill({ g: chi });
+  assert.deepEqual(c(g(0, 6)).set, [[6, 0]]);
+  assert.deepEqual(c(seiPari, punti('01'), { g: 1 }).set, [[6, 7]]);
+  assert.deepEqual(c(g(0, 12), g(1, 1), g(0, 1), 'T', { g: 1 }).set[2], [1, 2]);
+  assert.equal(c(g(0, 18)).finita, true);
+});
+test('chi di noi serve: alternanza, cambi, tie-break e nuovo set', () => {
+  const b = (...e) => calcola({ eventi: [{ s: 0, c: ['a', 'b'], b: 'a' }, ...e.flat()] });
+  assert.deepEqual([b().batteOra, b(game(0)).batteOra, b(game(0, 2)).batteOra, b(game(0, 4)).batteOra], ['a', '', 'b', 'a']);
+  assert.deepEqual(b(game(0, 3)).storia.map(g => g.batte), ['a', undefined, 'b']);
+  // Se servono prima loro, il primo turno nostro resta di chi è stato scelto.
+  assert.equal(calcola({ eventi: [{ s: 1, c: ['a', 'b'], b: 'b' }, ...game(1)] }).batteOra, 'b');
+  // Esce chi non serve: il turno non cambia. Esce chi serve: lo dice l'evento.
+  assert.equal(b(game(0), { c: ['b', 'd'] }, game(0)).batteOra, 'b');
+  assert.equal(b(game(0), { c: ['a', 'd'] }, game(0)).batteOra, '');
+  assert.equal(b(game(0), { c: ['a', 'd'], b: 'd' }, game(0)).batteOra, 'd');
+  // Tie-break dopo 12 game: riparte da chi ha aperto il set, poi 2 loro, 2 compagno, 2 loro, 2 di nuovo lui.
+  assert.deepEqual(['', '0', '010', '0101', '01010', '0101010'].map(t => b(seiPari, punti(t)).batteOra), ['a', '', 'b', 'b', '', 'a']);
+  assert.equal(b(game(0, 6)).batte, '');
+  // Corretto a metà game: vale per il game in corso.
+  assert.equal(b(punti('00'), { b: 'b' }, punti('00')).storia[0].batte, 'b');
+});
+test('analisi: game e punti tenuti da chi serve', () => {
+  const e = [{ s: 0, c: ['a', 'b'], b: 'a' }, ...punti('0100'), 0, ...game(1), { g: 1 }, ...game(1), ...game(0)];
+  assert.deepEqual(analisi([e]).servizi, { a: { ids: ['a'], v: 2, p: 0, punti: [8, 1] }, b: { ids: ['b'], v: 0, p: 1, punti: [0, 0] } });
+  assert.deepEqual(analisi([e.map(x => x?.b ? { s: 0, c: ['a', 'b'] } : x)]).servizi, {});
+});
+test('andamento: una riga per partita, il resto solo con il contapunti', () => {
+  const p = (data, risultato) => ({ data, risultato });
+  const l = andamento([p('2026-12-17', { set: [[6, 0], [0, 6], [2, 6]], cronaca: [{ s: 0 }, ...game(0, 6), { s: 1 }, ...game(1, 6)] }),
+    p('2027-01-01'), p('2026-12-02', { set: [[4, 6], [4, 6], [2, 6]] })]);
+  assert.deepEqual(l.map(x => [x.game, x.punti, x.servizio, x.chiave]), [[[10, 18], null, null, null], [[8, 12], [24, 24], [3, 3], [3, 3]]]);
 });
